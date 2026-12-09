@@ -14,6 +14,11 @@ header h1{margin:0;font-size:clamp(24px,3.4vw,34px)}
 header p{margin:6px 0 0;color:#c9cacd}
 header a{color:#fff}
 main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) 60px;display:grid;gap:18px}
+
+.jhead{display:grid;grid-template-columns:140px minmax(0,1fr);gap:18px;align-items:start}
+.jph{width:140px;height:140px;border-radius:50%;overflow:hidden;background:#e7e7ea;display:grid;place-items:center;font:600 40px system-ui;color:#7a7a80}
+.jph img{width:100%;height:100%;object-fit:cover;display:block}
+@media(max-width:600px){.jhead{grid-template-columns:1fr}}
 section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.4vw,26px)}
 h2{margin:0 0 10px;font-size:22px}
 h3{margin:18px 0 8px;font-size:18px}
@@ -58,7 +63,7 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
 
 <div id="app" hidden>
 <section>
-  <div class="tabs" id="tabs"><button data-t="pal" aria-pressed="true">Palmarès</button><button data-t="rk" aria-pressed="false">Ranking list</button></div>
+  <div class="tabs" id="tabs"><button data-t="pal" aria-pressed="true">Palmarès</button><button data-t="rk" aria-pressed="false">Ranking list</button><button data-t="ju" aria-pressed="false">Judokas</button></div>
 </section>
 
 <!-- ============ PALMARÈS ============ -->
@@ -109,6 +114,21 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   <p class="note">Avec le fichier palmares.json exporté depuis votre maquette privée (bouton « Exporter pour le site »).</p>
   <input id="pJ" type="file" accept=".json">
   <div id="pjMsg"></div>
+</section>
+</div>
+
+<!-- ============ JUDOKAS ============ -->
+<div id="tju" hidden>
+<section>
+  <h2>Fiche d'un judoka</h2>
+  <p class="note">Cherchez un judoka du palmarès ou de la ranking list, puis ajoutez sa photo ou corrigez son profil. Les changements s'appliquent aux deux parties du site.</p>
+  <label for="jQ">Rechercher un judoka</label>
+  <input id="jQ" type="search" placeholder="Nom, prénom ou club" autocomplete="off">
+  <ul class="cl" id="jList"></ul>
+</section>
+<section id="jSec" hidden>
+  <div id="jBody"></div>
+  <div id="jMsg"></div>
 </section>
 </div>
 
@@ -242,7 +262,7 @@ $('go').onclick=()=>{TOK=$('tok').value.trim()||TOK;login()};
 $('tok').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 $('out').onclick=()=>{localStorage.removeItem('fpj-admin-token');TOK='';location.reload()};
 if(TOK){$('who').textContent='Connexion…';login()}
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('tabs').children)x.setAttribute('aria-pressed',x===b);$('tpal').hidden=b.dataset.t!=='pal';$('trk').hidden=b.dataset.t!=='rk'};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('tabs').children)x.setAttribute('aria-pressed',x===b);$('tpal').hidden=b.dataset.t!=='pal';$('trk').hidden=b.dataset.t!=='rk';$('tju').hidden=b.dataset.t!=='ju';if(b.dataset.t==='ju')renderJList()};
 
 /* ---------- Lecture Excel ---------- */
 let xlsx=null;
@@ -577,6 +597,72 @@ $('bBody').addEventListener('click',async e=>{
     RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : modification du barème');RK.data=d;BE=null;renderBareme();fillBareme();fillManual();
     msg('bMsg','Barème publié. Le classement sera recalculé sur le site dans une à deux minutes.')}
   catch(err){msg('bMsg',errTxt(err),true);e.target.disabled=false}});
+
+/* ---------- JUDOKAS : photo et profil ---------- */
+let JS=null;
+const pKey=s=>norm(s).replace(/ /g,'-');
+function allJ(){const m=new Map();
+  for(const a of PAL.data.athletes){const k=tkey(a.name);m.set(k,{k,a,j:null})}
+  for(const j of RK.data.judokas){const k=tkey(j.nom+' '+j.prenom);const o=m.get(k);if(o&&!o.j)o.j=j;else if(!o)m.set(k,{k,a:null,j});else m.set(k+'|'+j.id,{k,a:null,j})}
+  return [...m.values()]}
+const jName=o=>o.a?o.a.name:(o.j.nom+' '+o.j.prenom);
+const jPhoto=o=>pKey(o.a?o.a.name:o.j.nom+' '+o.j.prenom);
+function renderJList(){const q=norm($('jQ').value);if(q.length<2){$('jList').innerHTML='<li class="note">Tapez au moins 2 lettres.</li>';return}
+  const L=allJ().filter(o=>norm(jName(o)+' '+((o.a&&o.a.club)||(o.j&&o.j.club)||'')).includes(q)).sort((x,y)=>norm(jName(x)).localeCompare(norm(jName(y)))).slice(0,40);
+  $('jList').innerHTML=L.map((o,i)=>`<li><span><b>${esc(jName(o))}</b><br><span class="note">${esc((o.a&&o.a.club)||(o.j&&o.j.club)||'')}${o.j&&o.j.annee?' · '+o.j.annee:''} · ${[o.a?'palmarès':'',o.j?'ranking list':''].filter(Boolean).join(' et ')}</span></span><button class="sm" data-jo="${i}">Ouvrir</button></li>`).join('')||'<li class="note">Aucun judoka trouvé.</li>';
+  $('jList')._L=L}
+$('jQ').addEventListener('input',renderJList);
+$('jList').addEventListener('click',e=>{const b=e.target.closest('button[data-jo]');if(!b)return;openJ($('jList')._L[+b.dataset.jo])});
+function openJ(o){const sp=o.a?splitName(o.a.name):{nom:o.j.nom,prenom:o.j.prenom};
+  JS={o,key:jPhoto(o),photo:null,del:false,f:{nom:o.a?sp.nom:o.j.nom,prenom:o.a?sp.prenom:o.j.prenom,club:(o.a&&o.a.club)||(o.j&&o.j.club)||'',sexe:o.j?o.j.sexe||'':'',annee:o.j?o.j.annee||'':'',poids:o.j?o.j.poids||'':''}};
+  $('jSec').hidden=false;msg('jMsg','');renderJ();$('jSec').scrollIntoView({behavior:'smooth',block:'start'})}
+function jMinor(){const y=+JS.f.annee;return !y||new Date().getFullYear()-y<18}
+function renderJ(){const o=JS.o,f=JS.f,ini=((f.prenom||'')[0]||'')+((f.nom||'')[0]||'');
+  const img=JS.photo?`<img src="${JS.photo}" alt="Nouvelle photo">`:JS.saved?`<img src="${JS.saved}" alt="">`:JS.del?esc(ini.toUpperCase()):`<img src="photos/${esc(JS.key)}.jpg?t=${Date.now()}" alt="" onerror="this.replaceWith(document.createTextNode('${esc(ini.toUpperCase())}'))">`;
+  $('jBody').innerHTML=`<h2>${esc(jName(o))}</h2><p class="note">Présent dans : ${[o.a?'le palmarès ('+o.a.results.length+' résultats)':'',o.j?'la ranking list':''].filter(Boolean).join(' et ')}.</p>
+  <div class="jhead"><div><div class="jph">${img}</div>
+    <label for="jF" style="margin-top:10px">Photo (JPG ou PNG)</label><input id="jF" type="file" accept="image/jpeg,image/png,image/webp">
+    ${!JS.photo&&!JS.del?'<button class="sm" id="jDel" style="margin-top:6px">Retirer la photo</button>':'<button class="sm" id="jUndo" style="margin-top:6px">Annuler le changement de photo</button>'}
+    <p class="note">La photo est recadrée en carré (400 × 400).</p></div>
+  <div><div class="row"><div><label for="jN">Nom</label><input id="jN" data-f="nom" value="${esc(f.nom)}"></div><div><label for="jP">Prénom</label><input id="jP" data-f="prenom" value="${esc(f.prenom)}"></div></div>
+  <div class="row"><div><label for="jK">Club</label><input id="jK" data-f="club" value="${esc(f.club)}"></div>
+  ${o.j?`<div><label for="jS">Sexe</label><select id="jS" data-f="sexe"><option value="">?</option><option ${f.sexe==='M'?'selected':''}>M</option><option ${f.sexe==='F'?'selected':''}>F</option></select></div>
+  <div><label for="jA">Année de naissance</label><input id="jA" data-f="annee" inputmode="numeric" value="${esc(f.annee)}"></div><div><label for="jW">Poids</label><input id="jW" data-f="poids" value="${esc(f.poids)}" placeholder="-60"></div>`:''}</div>
+  ${o.j?'<p class="note">Seule l\'année de naissance est gardée et publiée, jamais la date complète. Elle sert à placer le judoka dans sa catégorie d\'âge.</p>':'<p class="note">Ce judoka n\'est pas dans la ranking list : sexe, année et poids n\'y sont pas utilisés.</p>'}
+  ${JS.photo&&jMinor()?`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="jOk" style="width:auto"> J'ai l'accord écrit des parents pour publier la photo de ce judoka mineur.</label>`:''}
+  ${JS.photo&&!jMinor()?`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="jOk" style="width:auto"> J'ai l'accord du judoka pour publier sa photo.</label>`:''}
+  <div class="acts"><button class="pri" id="jSave">Enregistrer</button><button id="jClose">Fermer</button></div></div></div>`}
+$('jBody').addEventListener('input',e=>{const k=e.target.dataset.f;if(k&&JS)JS.f[k]=e.target.value.trim()});
+$('jBody').addEventListener('change',async e=>{if(!JS)return;const k=e.target.dataset.f;if(k){JS.f[k]=e.target.value.trim();if(k==='annee')renderJ();return}
+  if(e.target.id==='jF'){const file=e.target.files[0];if(!file)return;try{JS.photo=await squareJpeg(file);JS.del=false;renderJ()}catch(err){msg('jMsg',"Cette image n'a pas pu être lue.",true)}}});
+function squareJpeg(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=400;const s=Math.min(im.width,im.height);
+  c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,400,400);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.86))};im.onerror=()=>{URL.revokeObjectURL(u);ko()};im.src=u})}
+async function fileSha(path){try{return (await gh('/contents/'+path+'?ref='+BRANCH+'&t='+Date.now())).sha}catch(e){if(e.status===404)return null;throw e}}
+async function putB64(path,b64,message){const sha=await fileSha(path);await gh('/contents/'+path,{method:'PUT',body:JSON.stringify({message,content:b64,sha:sha||undefined,branch:BRANCH})})}
+async function delFile(path,message){const sha=await fileSha(path);if(sha)await gh('/contents/'+path,{method:'DELETE',body:JSON.stringify({message,sha,branch:BRANCH})});return !!sha}
+$('jBody').addEventListener('click',async e=>{if(!JS)return;const t=e.target;
+  if(t.id==='jClose'){JS=null;$('jSec').hidden=true;return}
+  if(t.id==='jDel'){JS.del=true;JS.photo=null;JS.saved=null;renderJ();return}
+  if(t.id==='jUndo'){JS.del=false;JS.photo=null;renderJ();return}
+  if(t.id!=='jSave')return;const f=JS.f,o=JS.o;
+  if(!f.nom||!f.prenom){msg('jMsg','Le nom et le prénom sont obligatoires.',true);return}
+  if(o.j&&f.annee&&!/^(19|20)\d\d$/.test(String(f.annee))){msg('jMsg',"L'année de naissance doit avoir 4 chiffres, par exemple 2010.",true);return}
+  if(JS.photo&&!($('jOk')&&$('jOk').checked)){msg('jMsg',jMinor()?"Cochez l'accord écrit des parents avant de publier la photo.":"Cochez l'accord du judoka avant de publier la photo.",true);return}
+  t.disabled=true;msg('jMsg','Enregistrement…');
+  try{const nom=f.nom.toUpperCase(),prenom=f.prenom,full=nom+' '+prenom,newKey=pKey(o.a?full:nom+' '+prenom),label=full;
+    if(o.a){const cur=await getJSON('donnees/palmares.json');const d=cur.data;const a=d.athletes.find(x=>tkey(x.name)===tkey(o.a.name));
+      if(a){const clash=tkey(full)!==tkey(o.a.name)&&d.athletes.some(x=>x!==a&&tkey(x.name)===tkey(full));if(clash)throw new Error('Un autre judoka du palmarès porte déjà ce nom.');
+        if(a.name!==full||a.club!==f.club){a.name=full;a.club=f.club;d.athletes.sort((x,y)=>norm(x.name).localeCompare(norm(y.name)));PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : fiche de '+label);PAL.data=d;o.a=a}}}
+    if(o.j){const cur=await getJSON('donnees/ranking.json');const d=cur.data;const j=d.judokas.find(x=>x.id===o.j.id);
+      if(j){const nv={nom,prenom,club:f.club,sexe:f.sexe,annee:+f.annee||null,poids:normW(f.poids)||f.poids};
+        if(Object.keys(nv).some(k=>String(j[k]??'')!==String(nv[k]??''))){Object.assign(j,nv);d.maj=new Date().toISOString();RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : fiche de '+label);RK.data=d;o.j=j}}}
+    let ph='';
+    if(JS.photo){await putB64('photos/'+newKey+'.jpg',JS.photo.split(',')[1],'Photo de '+label);if(newKey!==JS.key)await delFile('photos/'+JS.key+'.jpg','Photo de '+label+' : ancien nom');ph=' Photo publiée.'}
+    else if(JS.del){ph=(await delFile('photos/'+JS.key+'.jpg','Photo de '+label+' retirée'))?' Photo retirée.':''}
+    else if(newKey!==JS.key){const sha=await fileSha('photos/'+JS.key+'.jpg');if(sha){const bl=await gh('/git/blobs/'+sha);await putB64('photos/'+newKey+'.jpg',bl.content.replace(/\n/g,''),'Photo de '+label+' : nouveau nom');await delFile('photos/'+JS.key+'.jpg','Photo de '+label+' : ancien nom');ph=' Photo renommée.'}}
+    if(JS.photo)JS.saved=JS.photo;if(JS.del)JS.saved=null;JS.key=newKey;JS.photo=null;JS.del=false;renderJ();renderJList();fillManual();
+    msg('jMsg','Fiche enregistrée.'+ph+' Le site sera à jour dans une à deux minutes.')}
+  catch(err){msg('jMsg',err.status?errTxt(err):err.message,true)}t.disabled=false});
 function renderRList(){const L=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
   $('rList').innerHTML=L.map(c=>`<li><span><b>${esc(c.nom)}</b><br><span class="note">${esc(c.date)} · barème ${esc(c.b)} · ${RK.data.results.filter(r=>r.c===c.id).length} résultats</span></span><button class="sm" data-del="${esc(c.id)}">Supprimer</button></li>`).join('')||'<li class="note">Aucune compétition.</li>'}
 $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-del]');if(!btn)return;
