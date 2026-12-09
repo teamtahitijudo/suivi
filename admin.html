@@ -64,22 +64,18 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
 <!-- ============ PALMARÈS ============ -->
 <div id="tpal">
 <section>
-  <h2>Saisir un résultat à la main</h2>
+  <h2>Saisir des résultats à la main</h2>
   <label for="mC">Compétition (date · nom)</label><select id="mC"></select>
   <div class="row" id="mNew">
     <div><label for="mT">Nom de la nouvelle compétition</label><input id="mT" placeholder="Coupe de Tahiti 2027"></div>
     <div><label for="mD">Date de la compétition</label><input id="mD" type="date"></div>
     <div><label for="mL">Niveau</label><select id="mL"></select></div>
   </div>
-  <div class="row">
-    <div><label for="mN">Nom du judoka</label><input id="mN" list="mNl" placeholder="NOM"></div>
-    <div><label for="mP">Prénom</label><input id="mP"></div>
-    <div><label for="mK">Catégorie</label><input id="mK" placeholder="Minime M -46kg"></div>
-    <div><label for="mR">Place</label><input id="mR" placeholder="1, 2, 3… ou « 2e tour »"></div>
-    <div><label for="mB">Club</label><input id="mB"></div>
-  </div>
+  <h3>Résultats</h3>
+  <div class="scroll"><table><thead><tr><th>Nom du judoka</th><th>Prénom</th><th>Catégorie</th><th>Place</th><th>Club</th><th></th></tr></thead><tbody id="mRows"></tbody></table></div>
+  <p class="note">Place : 1, 2, 3… ou un texte comme « 2e tour ». Les noms déjà connus sont proposés pendant la frappe.</p>
   <datalist id="mNl"></datalist>
-  <div class="acts"><button class="pri" id="mGo">Ajouter ce résultat</button></div>
+  <div class="acts"><button id="mMore">Ajouter une ligne</button><button class="pri" id="mGo">Publier ces résultats</button></div>
   <div id="mMsg"></div>
 </section>
 <section>
@@ -245,6 +241,7 @@ async function readRows(file){
 function splitName(s){const t=String(s).trim().split(/\s+/);const up=t.filter(x=>/[A-ZÀ-Ý]/.test(x)&&x===x.toUpperCase()&&x.replace(/[^A-Za-zÀ-ÿ]/g,'').length>1);
   if(up.length&&up.length<t.length)return {nom:up.join(' '),prenom:t.filter(x=>!up.includes(x)).join(' ')};return {nom:t[0]||'',prenom:t.slice(1).join(' ')}}
 function normW(s){const m=String(s||'').replace(/\s/g,'').match(/([-+])(\d{2,3})/)||String(s||'').replace(/\s/g,'').match(/()(\d{2,3})\s*kg/i);if(!m)return '';return (m[1]||'-')+m[2]}
+const rkOf=p=>{const m=String(p).trim().match(/^(\d+)\s*(e|er|re|ère|ème|eme)?\.?$/i);return m?+m[1]:null};
 const slug=s=>norm(s).replace(/ /g,'-').slice(0,40);
 
 /* ---------- PALMARÈS ---------- */
@@ -257,7 +254,7 @@ const pBlank=()=>({nom:'',prenom:'',place:'1',cat:'',club:'',rk:1,lab:'',on:true
 let pRows=[];
 const findA=(nom,pre)=>{const k=tkey(nom+' '+pre);return PAL.data.athletes.find(a=>tkey(a.name)===k)};
 $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('pMsg','Lecture du fichier…');
-  try{const rows=await readRows(f);pRows=rows.map(r=>{const n=parseInt(r.place,10);return {...r,rk:n>0?n:null,lab:n>0?'':r.place,on:true}});
+  try{const rows=await readRows(f);pRows=rows.map(r=>{const n=rkOf(r.place);return {...r,rk:n,lab:n?'':r.place,on:true}});
     if(!$('pT').value)$('pT').value=f.name.replace(/\.[^.]+$/,'');msg('pMsg','');renderPRev()}
   catch(err){msg('pMsg',err.message,true)}};
 function renderPRev(){
@@ -267,7 +264,7 @@ function renderPRev(){
   <div class="acts"><button id="pMore">Ajouter une ligne</button><button class="pri" id="pSave">Publier sur le site</button><button id="pCancel">Annuler</button></div>`;
 }
 $('pRev').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=pRows[+tr.dataset.i],k=e.target.dataset.k;
-  r[k]=k==='on'?e.target.checked:e.target.value.trim();if(k==='nom')r.nom=r.nom.toUpperCase();if(k==='place'){const n=parseInt(r.place,10);r.rk=n>0?n:null;r.lab=n>0?'':r.place}renderPRev()});
+  r[k]=k==='on'?e.target.checked:e.target.value.trim();if(k==='nom')r.nom=r.nom.toUpperCase();if(k==='place'){const n=rkOf(r.place);r.rk=n;r.lab=n?'':r.place}renderPRev()});
 $('pRev').addEventListener('click',async e=>{
   if(e.target.id==='pCancel'){pRows=[];$('pF').value='';renderPRev();return}
   if(e.target.id==='pMore'){pRows.push(pBlank());renderPRev();return}
@@ -389,13 +386,22 @@ $('mC').onchange=()=>{$('mNew').hidden=!!$('mC').value};
 $('nC').onchange=()=>{$('nNew').hidden=$('nBw').hidden=!!$('nC').value};
 const splitTyped=(n,p)=>{n=n.trim();p=p.trim();if(!p&&/\s/.test(n)){const s=splitName(n);return [s.nom.toUpperCase(),s.prenom]}return [n.toUpperCase(),p]};
 $('nN').onchange=()=>{const [n,p]=splitTyped($('nN').value,$('nP').value);$('nN').value=n;$('nP').value=p;const j=findJ(n,p);$('nNewJ').hidden=!!j;if(j&&!$('nW').value)$('nW').value=j.poids||''};
-$('mN').onchange=()=>{const [n,p]=splitTyped($('mN').value,$('mP').value);$('mN').value=n;$('mP').value=p;const a=findA(n,p);if(a&&!$('mB').value)$('mB').value=a.club||''};
+const mRowHTML=()=>`<tr><td><input data-k="n" list="mNl" placeholder="NOM"></td><td><input data-k="p"></td><td><input data-k="k" placeholder="Minime M -46kg"></td><td><input data-k="r" style="width:90px"></td><td><input data-k="b"></td><td><button class="sm" data-rm>Retirer</button></td></tr>`;
+const mReset=(n=3)=>{$('mRows').innerHTML=mRowHTML().repeat(n)};
+mReset();
+$('mMore').onclick=()=>$('mRows').insertAdjacentHTML('beforeend',mRowHTML());
+$('mRows').addEventListener('click',e=>{const b=e.target.closest('button[data-rm]');if(!b)return;b.closest('tr').remove();if(!$('mRows').children.length)mReset(1)});
+$('mRows').addEventListener('change',e=>{if(e.target.dataset.k!=='n')return;const tr=e.target.closest('tr'),q=k=>tr.querySelector(`[data-k=${k}]`);
+  const [n,p]=splitTyped(q('n').value,q('p').value);q('n').value=n;q('p').value=p;const a=findA(n,p);if(a&&!q('b').value)q('b').value=a.club||''});
 $('mGo').onclick=async e=>{
-  const sel=$('mC').value,c=PAL.data.comps[sel];const [nom,prenom]=splitTyped($('mN').value,$('mP').value);const place=$('mR').value.trim();
-  if(!nom||!place){msg('mMsg','Indiquez au moins le nom du judoka et sa place.',true);return}
-  const n=parseInt(place,10);const row={nom,prenom,cat:$('mK').value.trim(),club:$('mB').value.trim(),rk:n>0?n:null,lab:n>0?'':place};
-  const id=await savePal(sel,c?c.title:$('mT').value.trim(),c?c.date:$('mD').value,c?c.level:$('mL').value,[row],'mMsg',e.target);
-  if(id){fillManual();$('mC').value=id;$('mNew').hidden=true;for(const k of ['mN','mP','mK','mR','mB'])$(k).value=''}};
+  const sel=$('mC').value,c=PAL.data.comps[sel];const rows=[],bad=[];
+  for(const tr of $('mRows').children){const q=k=>tr.querySelector(`[data-k=${k}]`).value.trim();
+    if(!q('n')&&!q('r'))continue;const [nom,prenom]=splitTyped(q('n'),q('p'));const place=q('r');
+    if(!nom||!place){bad.push(nom||'(sans nom)');continue}
+    const n=rkOf(place);rows.push({nom,prenom,cat:q('k'),club:q('b'),rk:n,lab:n?'':place})}
+  if(bad.length){msg('mMsg','Il manque le nom ou la place sur une ligne : '+bad.join(', ')+'.',true);return}
+  const id=await savePal(sel,c?c.title:$('mT').value.trim(),c?c.date:$('mD').value,c?c.level:$('mL').value,rows,'mMsg',e.target);
+  if(id){fillManual();$('mC').value=id;$('mNew').hidden=true;mReset()}};
 $('nGo').onclick=async e=>{
   const sel=$('nC').value,c=RK.data.comps.find(x=>x.id===sel);const [nom,prenom]=splitTyped($('nN').value,$('nP').value);
   if(!nom){msg('nMsg','Indiquez le nom du combattant.',true);return}
