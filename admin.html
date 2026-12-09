@@ -158,6 +158,11 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   <div id="rRev"></div>
   <div id="rMsg"></div>
 </section>
+<section id="sySec" hidden>
+  <h2>Synchroniser avec le Palmarès</h2>
+  <div id="syBody"></div>
+  <div id="syMsg"></div>
+</section>
 <section>
   <h2>Compétitions de la ranking list</h2>
   <ul class="cl" id="rList"></ul>
@@ -360,7 +365,7 @@ async function saveRk(sel,nom,date,lieu,b,rows,box,btn){
       const o={c:cid,j:j.id,p:r.p,w:r.w||j.poids};if(r.s)o.s=1;if(r.x)o.x=1;d.results=d.results.filter(x=>!(x.c===cid&&x.j===j.id));d.results.push(o)}
     d.maj=new Date().toISOString();
     RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : ajout de '+nom);RK.data=d;
-    renderRList();fillRC();fillManual();btn.disabled=false;msg(box,`« ${nom} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);return cid}
+    renderRList();fillRC();fillManual();btn.disabled=false;msg(box,`« ${nom} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);offerSync({nom,date},rows);return cid}
   catch(err){msg(box,errTxt(err),true);btn.disabled=false}}
 
 /* ---------- REPRISE DU CLASSEMENT EXISTANT ---------- */
@@ -377,49 +382,104 @@ async function readCap(file){
     const na=r[ci.na];let annee=null;if(na instanceof Date)annee=na.getFullYear();else if(typeof na==='number'&&na>1900&&na<2100)annee=na;else{const m=String(na).match(/(19|20)\d\d/);if(m)annee=+m[0]}
     const sx=String(r[ci.sx]||'').trim().toUpperCase()[0]||'';
     return {nom:String(r[ci.nom]).trim().toUpperCase(),prenom:String(ci.pre>=0?r[ci.pre]:'').trim(),club:String(ci.cl>=0?r[ci.cl]:'').trim(),w:normW(ci.w>=0?r[ci.w]:''),sexe:sx==='F'?'F':(sx==='M'||sx==='H'||sx==='G')?'M':'',annee,v:r}});
-  // colonne par défaut : la dernière « Report » (points reportés sur la saison suivante)
-  const rep=num.filter(c=>/^report/i.test(c.t));const def=(rep.length?rep:num).reduce((a,c)=>!a||Math.max(...c.ys)>=Math.max(...a.ys)?c:a,null);
-  return {num,data,col:def?def.i:-1}}
-const capSeason=c=>{const ys=c.ys;return /^report/i.test(c.t)?Math.max(...ys):Math.min(...ys)};
+  return {num,data}}
+const curSeason=()=>{const d=new Date();return d.getMonth()>=7?d.getFullYear():d.getFullYear()-1};
+// rôle de chaque colonne : « Report a-b » = capital de départ de la saison b-(b+1) ; « Total / Points a-b » = total de la saison a-b (sauf la saison en cours, calculée par le site)
+function capCols(){const cur=curSeason();return CAP.num.map(c=>{
+  if(/^report/i.test(c.t)){const S=Math.max(...c.ys);return {...c,k:'rep',S,lab:`capital de départ ${S}-${S+1}`}}
+  if(/^(total|points)/i.test(c.t)){const S=Math.min(...c.ys);return S<cur?{...c,k:'tot',S,lab:`total de la saison ${S}-${S+1}`}:{...c,k:null,S,lab:'non utilisée (saison en cours, calculée par le site)'}}
+  return {...c,k:null,lab:'non utilisée'}})}
 const ckey=r=>tkey(r.nom+' '+r.prenom);
-function capRows(){const c=CAP.num.find(x=>x.i===CAP.col);if(!c)return [];const S=capSeason(c);
-  const g={};for(const r of CAP.data){const val=Number(r.v[c.i])||0;const k=ckey(r)+'|'+r.sexe+'|'+(r.annee||'');
-    if(g[k]){g[k].val+=val;g[k].dup++;continue}g[k]={...r,val,dup:1,S}}
-  return Object.values(g).sort((a,b)=>b.val-a.val)}
+function capRows(){const C=capCols().filter(c=>c.k),cur=curSeason();
+  const g={};for(const r of CAP.data){const k=ckey(r)+'|'+r.sexe+'|'+(r.annee||'');const o=g[k]||(g[k]={...r,rep:{},tot:{},dup:0});o.dup++;
+    for(const c of C){const v=r.v[c.i];if(typeof v!=='number')continue;o[c.k][c.S]=(o[c.k][c.S]||0)+v}}
+  const R=Object.values(g);for(const r of R){r.val=r.rep[cur]!=null?r.rep[cur]:(r.tot[cur-1]||0)/2}
+  return R.sort((a,b)=>b.val-a.val)}
 function findJc(r){const L=RK.data.judokas.filter(j=>tkey(j.nom+' '+j.prenom)===ckey(r));
   return L.find(j=>j.sexe===r.sexe&&+j.annee===+r.annee)||(L.length===1&&(!r.annee||!L[0].annee||+L[0].annee===+r.annee)?L[0]:null)}
 const f2=n=>Number.isInteger(n)?String(n):n.toLocaleString('fr-FR',{maximumFractionDigits:2});
 function renderCRev(){
   if(!CAP){$('cRev').innerHTML='';return}
-  const c=CAP.num.find(x=>x.i===CAP.col),R=capRows(),S=c?capSeason(c):0;
+  const C=capCols(),R=capRows(),cur=curSeason();
   const dup=R.filter(r=>r.dup>1),noY=R.filter(r=>!r.annee||!r.sexe),nNew=R.filter(r=>!findJc(r)).length,pos=R.filter(r=>r.val>0).length;
-  $('cRev').innerHTML=`<label for="cCol">Colonne des points de départ</label><select id="cCol">${CAP.num.map(x=>`<option value="${x.i}" ${x.i===CAP.col?'selected':''}>${esc(x.t)}</option>`).join('')}</select>
-  <p class="note">Ces points deviennent le capital de départ de la saison <b>${S}-${S+1}</b>. Les résultats saisis ensuite sur cette saison s'y ajoutent, puis la moitié est reportée sur la saison suivante.</p>
-  <h3>Vérification : ${R.length} judokas, dont ${pos} avec des points</h3>
-  <p class="note">${nNew} nouveau(x) dans la ranking list, ${R.length-nNew} déjà connu(s).</p>
+  $('cRev').innerHTML=`<h3>Colonnes reconnues</h3><ul class="note">${C.map(c=>`<li><b>${esc(c.t)}</b> : ${esc(c.lab)}</li>`).join('')}</ul>
+  <p class="note">Le site affichera le classement de chaque saison passée avec ces totaux. Pour la saison ${cur}-${cur+1}, il part du capital de départ et ajoute les résultats que vous saisirez.</p>
+  <h3>Vérification : ${R.length} judokas, dont ${pos} avec un capital pour ${cur}-${cur+1}</h3>
+  <p class="note">${nNew} nouveau(x) dans la ranking list, ${R.length-nNew} déjà connu(s). Pour un judoka déjà connu, les points de ces saisons sont remplacés par ceux du fichier.</p>
   ${dup.length?`<p class="note"><b>Doublons probables</b> (même nom, même sexe, même année) : leurs points ont été additionnés. ${dup.map(r=>esc(r.nom+' '+r.prenom)+' ('+r.dup+' lignes)').join(', ')}.</p>`:''}
   ${noY.length?`<p class="note"><b>Sans année de naissance ou sans sexe</b> (ils n'apparaîtront dans aucune catégorie d'âge tant que ce n'est pas corrigé) : ${noY.map(r=>esc(r.nom+' '+r.prenom)).join(', ')}.</p>`:''}
-  <div class="scroll"><table><thead><tr><th>Rang</th><th>Nom</th><th>Prénom</th><th>Sexe</th><th>Année</th><th>Poids</th><th>Club</th><th>Points</th><th></th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nom)}</td><td>${esc(r.prenom)}</td><td>${esc(r.sexe)}</td><td>${r.annee||'?'}</td><td>${esc(r.w)}</td><td>${esc(r.club)}</td><td>${f2(r.val)}</td><td>${findJc(r)?'<span class="tag ok">connu</span>':'<span class="tag new">nouveau</span>'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Rang</th><th>Nom</th><th>Prénom</th><th>Sexe</th><th>Année</th><th>Poids</th><th>Club</th><th>Capital ${cur}-${cur+1}</th><th></th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nom)}</td><td>${esc(r.prenom)}</td><td>${esc(r.sexe)}</td><td>${r.annee||'?'}</td><td>${esc(r.w)}</td><td>${esc(r.club)}</td><td>${f2(Math.round(r.val*100)/100)}</td><td>${findJc(r)?'<span class="tag ok">connu</span>':'<span class="tag new">nouveau</span>'}</td></tr>`).join('')}</tbody></table></div>
   <div class="acts"><button class="pri" id="cSave">Publier sur le site</button><button id="cCancel">Annuler</button></div>`}
 $('cF').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('cMsg','Lecture du fichier…');
-  try{CAP=await readCap(f);if(CAP.col<0)throw new Error('Aucune colonne de points trouvée (titre avec une année, par exemple « Report 2025-2026 »).');msg('cMsg','');renderCRev()}
+  try{CAP=await readCap(f);if(!capCols().some(c=>c.k))throw new Error('Aucune colonne de points trouvée (titre avec une année, par exemple « Total 2024-2025 » ou « Report 2025-2026 »).');msg('cMsg','');renderCRev()}
   catch(err){CAP=null;renderCRev();msg('cMsg',err.message,true)}};
-$('cRev').addEventListener('change',e=>{if(e.target.id==='cCol'){CAP.col=+e.target.value;renderCRev()}});
 $('cRev').addEventListener('click',async e=>{
   if(e.target.id==='cCancel'){CAP=null;$('cF').value='';renderCRev();msg('cMsg','');return}
-  if(e.target.id!=='cSave')return;const btn=e.target;const R=capRows();if(!R.length)return;const S=R[0].S;
+  if(e.target.id!=='cSave')return;const btn=e.target;const R=capRows();if(!R.length)return;
   btn.disabled=true;msg('cMsg','Publication…');
   try{const cur=await getJSON('donnees/ranking.json');const d=cur.data&&cur.data.judokas?cur.data:RK.data;RK.data=d;
     const nid=()=>{let i=1;const ids=new Set(d.judokas.map(j=>j.id));while(ids.has('jg'+i))i++;return 'jg'+i};
+    const r4=x=>Math.round(x*10000)/10000,fix=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,r4(v)]));
     let n=0;for(const r of R){let j=findJc(r);
       if(!j){j={id:nid(),nom:r.nom,prenom:r.prenom,sexe:r.sexe,annee:r.annee,poids:r.w||'',club:r.club||''};d.judokas.push(j);n++}
       else{if(r.club)j.club=r.club;if(r.w)j.poids=r.w;if(!j.annee&&r.annee)j.annee=r.annee;if(!j.sexe&&r.sexe)j.sexe=r.sexe}
-      j.rep={...(j.rep||{}),[S]:Math.round(r.val*10000)/10000}}
+      j.rep={...(j.rep||{}),...fix(r.rep)};j.tot={...(j.tot||{}),...fix(r.tot)}}
     d.maj=new Date().toISOString();
-    RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,`Ranking list : reprise des points ${S}-${S+1}`);
+    RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : reprise des points saison par saison');
     fillRC();fillManual();renderRList();CAP=null;$('cF').value='';renderCRev();btn.disabled=false;
-    msg('cMsg',`Points de départ ${S}-${S+1} publiés pour ${R.length} judokas (${n} nouveaux). Le site sera à jour dans une à deux minutes.`)}
+    msg('cMsg',`Points publiés pour ${R.length} judokas (${n} nouveaux), saison par saison. Le site sera à jour dans une à deux minutes.`)}
   catch(err){msg('cMsg',errTxt(err),true);btn.disabled=false}});
+
+/* ---------- SYNCHRONISATION RANKING -> PALMARÈS (avec vérification) ---------- */
+let SY=null;
+const ageLab=(annee,date)=>{if(!annee)return '';const S=+date.slice(0,4)-(+date.slice(5,7)<8?1:0),a=S+1-annee;return a<11?'Poussin':a<13?'Benjamin':a<=14?'Minime':a<=17?'Cadet':a<=20?'Junior':a<=30?'Senior':'Vétéran'};
+function syCat(r,j,date){const raw=String(r.cat||'').trim();if(raw&&!/^[<>+-]?\s*\d{2,3}\s*(kg)?$/i.test(raw))return raw;
+  const w=r.w||j&&j.poids||'';const age=ageLab(r.annee||j&&j.annee,date),sx=r.sexe||j&&j.sexe||'';return [age,sx,w?w+'kg':''].filter(Boolean).join(' ')}
+function syRank(r){const n=rkOf(r.place);if(n)return n;return {'1':1,'2':2,'3':3,'5':5,'7':7}[r.p]||null}
+function guessComp(nom,date){const L=Object.values(PAL.data.comps).filter(c=>c.date===date);if(!L.length){const t=Object.values(PAL.data.comps).find(c=>tkey(c.title)===tkey(nom)&&Math.abs(new Date(c.date)-new Date(date))<864e6);return t?t.id:''}const k=new Set(tkey(nom).split(' ').filter(w=>w.length>3));
+  return (L.map(c=>({c,s:tkey(c.title).split(' ').filter(w=>k.has(w)).length})).sort((a,b)=>b.s-a.s)[0]).c.id}
+function offerSync(comp,rows){
+  SY={nom:comp.nom,date:comp.date,sel:guessComp(comp.nom,comp.date),level:/championnat|chpt/i.test(comp.nom)?'local_chpt':'local_tournoi',
+    rows:rows.map(r=>{const j=findJ(r.nom,r.prenom);const rk=syRank(r);const pre=r.prenom===r.prenom.toUpperCase()?r.prenom.toLowerCase().replace(/(^|[\s'-])(\S)/g,(m,a,b)=>a+b.toUpperCase()):r.prenom;return {nom:r.nom,prenom:pre,club:r.club||j&&j.club||'',cat:syCat(r,j,comp.date),rk,on:!!rk&&rk<=7}})};
+  $('sySec').hidden=false;msg('syMsg','');renderSync();$('sySec').scrollIntoView({behavior:'smooth',block:'start'})}
+function syChecks(){const d=PAL.data,cid=SY.sel,ex=cid&&d.comps[cid];const out=[];const seen={};
+  for(const r of SY.rows){const k=tkey(r.nom+' '+r.prenom),a=d.athletes.find(x=>tkey(x.name)===k),notes=[];let lvl='ok';
+    if(!r.rk||r.rk>7){notes.push(r.rk?`${r.rk}e place : le palmarès garde les 7 premières places`:'non classé : le palmarès garde les 7 premières places');lvl='skip'}
+    if(a)notes.push('déjà au palmarès');else{const near=d.athletes.filter(x=>tkey(x.name).split(' ').includes(tkey(r.nom).split(' ')[0])&&tkey(x.name)!==k).slice(0,3);
+      notes.push('nouveau judoka au palmarès');if(near.length){notes.push('nom proche : '+near.map(x=>x.name).join(', ')+' (vérifiez l\'orthographe)');if(lvl==='ok')lvl='warn'}}
+    if(!/\d{2,3}\s*kg/i.test(r.cat)&&!/open|poule|toutes/i.test(r.cat)){notes.push('catégorie sans poids');if(lvl==='ok')lvl='warn'}
+    if(a&&ex){const old=a.results.find(x=>x.c===cid&&norm(x.cat)===norm(r.cat));if(old){if(old.rk===r.rk){notes.push('déjà présent, identique');if(lvl==='ok')lvl='same'}else{notes.push(`déjà présent avec la place ${old.rk} : sera remplacé`);if(lvl==='ok')lvl='warn'}}}
+    const sk=k+'|'+norm(r.cat);if(r.on&&seen[sk]){notes.push('en double dans cette liste');lvl='warn'}seen[sk]=1;
+    out.push({r,lvl,notes})}
+  return out}
+function renderSync(){if(!SY){$('sySec').hidden=true;return}const C=syChecks(),comps=Object.values(PAL.data.comps).sort((a,b)=>b.date.localeCompare(a.date));
+  const kept=C.filter(c=>c.r.on),warn=kept.filter(c=>c.lvl==='warn').length,skip=C.filter(c=>c.lvl==='skip').length,same=kept.filter(c=>c.lvl==='same').length;
+  const fut=SY.date>new Date().toISOString().slice(0,10);
+  $('syBody').innerHTML=`<p class="note">Les résultats de « ${esc(SY.nom)} » sont enregistrés dans la ranking list. Voulez-vous aussi les ajouter au Palmarès ? Vérifiez la liste ci-dessous, puis validez.</p>
+  <label for="syC">Compétition du palmarès</label><select id="syC"><option value="">Nouvelle compétition</option>${comps.map(c=>`<option value="${esc(c.id)}" ${c.id===SY.sel?'selected':''}>${esc(c.date.split('-').reverse().join('/'))} · ${esc(c.title)}</option>`).join('')}</select>
+  <div class="row"><div><label for="syT">Nom</label><input id="syT" value="${esc(SY.sel?PAL.data.comps[SY.sel].title:SY.nom)}"></div><div><label for="syD">Date</label><input id="syD" type="date" value="${esc(SY.date)}"></div>
+  <div><label for="syL">Niveau</label><select id="syL">${LV.map(([v,l])=>`<option value="${v}" ${v===(SY.sel?PAL.data.comps[SY.sel].level:SY.level)?'selected':''}>${l}</option>`).join('')}</select></div></div>
+  <h3>Vérification avant mise en ligne</h3>
+  <ul class="note"><li>${kept.length} résultat(s) seront publiés au palmarès${same?`, dont ${same} déjà présent(s) à l'identique`:''}.</li>
+  ${skip?`<li>${skip} ligne(s) non reprise(s) : places au-delà de la 7e ou non classés.</li>`:''}
+  ${warn?`<li><b>${warn} point(s) à vérifier</b> (en orange ci-dessous).</li>`:'<li>Aucun point bloquant détecté.</li>'}
+  ${SY.sel?`<li>La compétition existe déjà au palmarès : les résultats y seront ajoutés.</li>`:`<li>Une nouvelle compétition sera créée au palmarès.</li>`}
+  ${fut?'<li><b>La date est dans le futur.</b></li>':''}</ul>
+  <div class="scroll"><table><thead><tr><th>Garder</th><th>Judoka</th><th>Catégorie au palmarès</th><th>Place</th><th>Vérification</th></tr></thead><tbody>
+  ${C.map((c,i)=>`<tr data-i="${i}" style="${c.lvl==='warn'?'background:#fff3e0;color:#2b1a00':c.lvl==='skip'?'opacity:.55':''}"><td><input type="checkbox" data-k="on" ${c.r.on?'checked':''}></td><td>${esc(c.r.nom+' '+c.r.prenom)}<br><span class="note">${esc(c.r.club)}</span></td><td><input data-k="cat" value="${esc(c.r.cat)}"></td><td><input data-k="rk" value="${c.r.rk||''}" style="width:60px"></td><td class="note">${c.notes.map(esc).join(' · ')}</td></tr>`).join('')}</tbody></table></div>
+  <div class="acts"><button class="pri" id="syGo">Valider et publier dans le palmarès</button><button id="syNo">Ne pas synchroniser</button></div>`}
+$('syBody').addEventListener('change',e=>{if(!SY)return;const t=e.target;
+  if(t.id==='syC'){SY.sel=t.value;const c=PAL.data.comps[SY.sel];if(c){SY.level=c.level}renderSync();return}
+  if(t.id==='syL'){SY.level=t.value;return}if(t.id==='syT'||t.id==='syD')return;
+  const tr=t.closest('tr[data-i]');if(!tr)return;const r=syChecks()[+tr.dataset.i].r,k=t.dataset.k;
+  if(k==='on')r.on=t.checked;else if(k==='rk'){r.rk=+t.value||null;if(r.rk&&r.rk<=7)r.on=true}else r[k]=t.value.trim();renderSync()});
+$('syBody').addEventListener('click',async e=>{if(!SY)return;
+  if(e.target.id==='syNo'){SY=null;renderSync();return}
+  if(e.target.id!=='syGo')return;
+  const rows=SY.rows.filter(r=>r.on&&r.rk).map(r=>({nom:r.nom,prenom:r.prenom,club:r.club,cat:r.cat,rk:r.rk}));
+  const bad=rows.filter(r=>!r.cat);if(bad.length){msg('syMsg','Catégorie manquante pour : '+bad.map(r=>r.nom+' '+r.prenom).join(', '),true);return}
+  const id=await savePal(SY.sel,$('syT').value.trim(),$('syD').value,$('syL').value,rows,'syMsg',e.target);
+  if(id){const m=$('syMsg').innerHTML;SY=null;$('syBody').innerHTML='';msg('syMsg',m.replace(/<[^>]+>/g,''))}});
 function renderRList(){const L=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
   $('rList').innerHTML=L.map(c=>`<li><span><b>${esc(c.nom)}</b><br><span class="note">${esc(c.date)} · barème ${esc(c.b)} · ${RK.data.results.filter(r=>r.c===c.id).length} résultats</span></span><button class="sm" data-del="${esc(c.id)}">Supprimer</button></li>`).join('')||'<li class="note">Aucune compétition.</li>'}
 $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-del]');if(!btn)return;
