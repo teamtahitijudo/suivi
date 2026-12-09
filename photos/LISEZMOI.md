@@ -1,1 +1,0 @@
-Photos des athlètes : un fichier JPG par judoka, nommé `nom-prenom.jpg` en minuscules sans accents (exemple : `popoff-ambre.jpg`). Uniquement avec l'accord de l'athlète, ou de ses parents s'il est mineur.
