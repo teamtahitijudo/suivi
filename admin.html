@@ -136,6 +136,14 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   <div id="nMsg"></div>
 </section>
 <section>
+  <h2>Reprendre le classement existant (points reportés)</h2>
+  <p class="note">Pour démarrer la ranking list avec votre tableau Excel actuel (une ligne par judoka, avec les colonnes Nom, Prénom, Club, Genre, Catégorie de poids, Date de naissance et les colonnes de points). Le numéro de licence et la date de naissance complète ne sont jamais publiés : seule l'année est gardée.</p>
+  <label for="cF">Tableau Excel du classement</label>
+  <input id="cF" type="file" accept=".xlsx,.xls,.csv">
+  <div id="cRev"></div>
+  <div id="cMsg"></div>
+</section>
+<section>
   <h2>Importer un fichier Excel dans la ranking list</h2>
   <label for="rC">Compétition</label><select id="rC"></select>
   <div class="row">
@@ -240,7 +248,7 @@ async function readRows(file){
 }
 function splitName(s){const t=String(s).trim().split(/\s+/);const up=t.filter(x=>/[A-ZÀ-Ý]/.test(x)&&x===x.toUpperCase()&&x.replace(/[^A-Za-zÀ-ÿ]/g,'').length>1);
   if(up.length&&up.length<t.length)return {nom:up.join(' '),prenom:t.filter(x=>!up.includes(x)).join(' ')};return {nom:t[0]||'',prenom:t.slice(1).join(' ')}}
-function normW(s){const m=String(s||'').replace(/\s/g,'').match(/([-+])(\d{2,3})/)||String(s||'').replace(/\s/g,'').match(/()(\d{2,3})\s*kg/i);if(!m)return '';return (m[1]||'-')+m[2]}
+function normW(s){s=String(s||'').replace(/\s/g,'').replace(/^</,'-').replace(/^>/,'+');const m=String(s||'').replace(/\s/g,'').match(/([-+])(\d{2,3})/)||String(s||'').replace(/\s/g,'').match(/()(\d{2,3})\s*kg/i);if(!m)return '';return (m[1]||'-')+m[2]}
 const rkOf=p=>{const m=String(p).trim().match(/^(\d+)\s*(e|er|re|ère|ème|eme)?\.?$/i);return m?+m[1]:null};
 const slug=s=>norm(s).replace(/ /g,'-').slice(0,40);
 
@@ -354,6 +362,64 @@ async function saveRk(sel,nom,date,lieu,b,rows,box,btn){
     RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : ajout de '+nom);RK.data=d;
     renderRList();fillRC();fillManual();btn.disabled=false;msg(box,`« ${nom} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);return cid}
   catch(err){msg(box,errTxt(err),true);btn.disabled=false}}
+
+/* ---------- REPRISE DU CLASSEMENT EXISTANT ---------- */
+let CAP=null;
+async function readCap(file){
+  await loadX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,codepage:65001});
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  let h=-1;for(let i=0;i<Math.min(rows.length,20);i++){if(rows[i].some(c=>/^\s*nom\s*$/i.test(String(c)))){h=i;break}}
+  if(h<0)throw new Error('Aucune colonne « Nom » trouvée dans les 20 premières lignes.');
+  const H0=rows[h].map(c=>String(c).trim()),H=H0.map(c=>norm(c));const col=re=>H.findIndex(x=>re.test(x));
+  const ci={nom:H.findIndex(x=>/^nom$/.test(x)),pre:col(/^pr.{0,4}nom|first/),w:col(/poids|weight/),cl:col(/club/),sx:col(/sexe|genre/),na:col(/naiss|annee|ne le|^ne$/)};
+  const num=H0.map((t,i)=>({i,t,ys:(t.match(/20\d\d/g)||[]).map(Number)})).filter(c=>c.ys.length&&rows.slice(h+1).some(r=>typeof r[c.i]==='number'));
+  const data=rows.slice(h+1).filter(r=>String(r[ci.nom]||'').trim()).map(r=>{
+    const na=r[ci.na];let annee=null;if(na instanceof Date)annee=na.getFullYear();else if(typeof na==='number'&&na>1900&&na<2100)annee=na;else{const m=String(na).match(/(19|20)\d\d/);if(m)annee=+m[0]}
+    const sx=String(r[ci.sx]||'').trim().toUpperCase()[0]||'';
+    return {nom:String(r[ci.nom]).trim().toUpperCase(),prenom:String(ci.pre>=0?r[ci.pre]:'').trim(),club:String(ci.cl>=0?r[ci.cl]:'').trim(),w:normW(ci.w>=0?r[ci.w]:''),sexe:sx==='F'?'F':(sx==='M'||sx==='H'||sx==='G')?'M':'',annee,v:r}});
+  // colonne par défaut : la dernière « Report » (points reportés sur la saison suivante)
+  const rep=num.filter(c=>/^report/i.test(c.t));const def=(rep.length?rep:num).reduce((a,c)=>!a||Math.max(...c.ys)>=Math.max(...a.ys)?c:a,null);
+  return {num,data,col:def?def.i:-1}}
+const capSeason=c=>{const ys=c.ys;return /^report/i.test(c.t)?Math.max(...ys):Math.min(...ys)};
+const ckey=r=>tkey(r.nom+' '+r.prenom);
+function capRows(){const c=CAP.num.find(x=>x.i===CAP.col);if(!c)return [];const S=capSeason(c);
+  const g={};for(const r of CAP.data){const val=Number(r.v[c.i])||0;const k=ckey(r)+'|'+r.sexe+'|'+(r.annee||'');
+    if(g[k]){g[k].val+=val;g[k].dup++;continue}g[k]={...r,val,dup:1,S}}
+  return Object.values(g).sort((a,b)=>b.val-a.val)}
+function findJc(r){const L=RK.data.judokas.filter(j=>tkey(j.nom+' '+j.prenom)===ckey(r));
+  return L.find(j=>j.sexe===r.sexe&&+j.annee===+r.annee)||(L.length===1&&(!r.annee||!L[0].annee||+L[0].annee===+r.annee)?L[0]:null)}
+const f2=n=>Number.isInteger(n)?String(n):n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+function renderCRev(){
+  if(!CAP){$('cRev').innerHTML='';return}
+  const c=CAP.num.find(x=>x.i===CAP.col),R=capRows(),S=c?capSeason(c):0;
+  const dup=R.filter(r=>r.dup>1),noY=R.filter(r=>!r.annee||!r.sexe),nNew=R.filter(r=>!findJc(r)).length,pos=R.filter(r=>r.val>0).length;
+  $('cRev').innerHTML=`<label for="cCol">Colonne des points de départ</label><select id="cCol">${CAP.num.map(x=>`<option value="${x.i}" ${x.i===CAP.col?'selected':''}>${esc(x.t)}</option>`).join('')}</select>
+  <p class="note">Ces points deviennent le capital de départ de la saison <b>${S}-${S+1}</b>. Les résultats saisis ensuite sur cette saison s'y ajoutent, puis la moitié est reportée sur la saison suivante.</p>
+  <h3>Vérification : ${R.length} judokas, dont ${pos} avec des points</h3>
+  <p class="note">${nNew} nouveau(x) dans la ranking list, ${R.length-nNew} déjà connu(s).</p>
+  ${dup.length?`<p class="note"><b>Doublons probables</b> (même nom, même sexe, même année) : leurs points ont été additionnés. ${dup.map(r=>esc(r.nom+' '+r.prenom)+' ('+r.dup+' lignes)').join(', ')}.</p>`:''}
+  ${noY.length?`<p class="note"><b>Sans année de naissance ou sans sexe</b> (ils n'apparaîtront dans aucune catégorie d'âge tant que ce n'est pas corrigé) : ${noY.map(r=>esc(r.nom+' '+r.prenom)).join(', ')}.</p>`:''}
+  <div class="scroll"><table><thead><tr><th>Rang</th><th>Nom</th><th>Prénom</th><th>Sexe</th><th>Année</th><th>Poids</th><th>Club</th><th>Points</th><th></th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nom)}</td><td>${esc(r.prenom)}</td><td>${esc(r.sexe)}</td><td>${r.annee||'?'}</td><td>${esc(r.w)}</td><td>${esc(r.club)}</td><td>${f2(r.val)}</td><td>${findJc(r)?'<span class="tag ok">connu</span>':'<span class="tag new">nouveau</span>'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="acts"><button class="pri" id="cSave">Publier sur le site</button><button id="cCancel">Annuler</button></div>`}
+$('cF').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('cMsg','Lecture du fichier…');
+  try{CAP=await readCap(f);if(CAP.col<0)throw new Error('Aucune colonne de points trouvée (titre avec une année, par exemple « Report 2025-2026 »).');msg('cMsg','');renderCRev()}
+  catch(err){CAP=null;renderCRev();msg('cMsg',err.message,true)}};
+$('cRev').addEventListener('change',e=>{if(e.target.id==='cCol'){CAP.col=+e.target.value;renderCRev()}});
+$('cRev').addEventListener('click',async e=>{
+  if(e.target.id==='cCancel'){CAP=null;$('cF').value='';renderCRev();msg('cMsg','');return}
+  if(e.target.id!=='cSave')return;const btn=e.target;const R=capRows();if(!R.length)return;const S=R[0].S;
+  btn.disabled=true;msg('cMsg','Publication…');
+  try{const cur=await getJSON('donnees/ranking.json');const d=cur.data&&cur.data.judokas?cur.data:RK.data;RK.data=d;
+    const nid=()=>{let i=1;const ids=new Set(d.judokas.map(j=>j.id));while(ids.has('jg'+i))i++;return 'jg'+i};
+    let n=0;for(const r of R){let j=findJc(r);
+      if(!j){j={id:nid(),nom:r.nom,prenom:r.prenom,sexe:r.sexe,annee:r.annee,poids:r.w||'',club:r.club||''};d.judokas.push(j);n++}
+      else{if(r.club)j.club=r.club;if(r.w)j.poids=r.w;if(!j.annee&&r.annee)j.annee=r.annee;if(!j.sexe&&r.sexe)j.sexe=r.sexe}
+      j.rep={...(j.rep||{}),[S]:Math.round(r.val*10000)/10000}}
+    d.maj=new Date().toISOString();
+    RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,`Ranking list : reprise des points ${S}-${S+1}`);
+    fillRC();fillManual();renderRList();CAP=null;$('cF').value='';renderCRev();btn.disabled=false;
+    msg('cMsg',`Points de départ ${S}-${S+1} publiés pour ${R.length} judokas (${n} nouveaux). Le site sera à jour dans une à deux minutes.`)}
+  catch(err){msg('cMsg',errTxt(err),true);btn.disabled=false}});
 function renderRList(){const L=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
   $('rList').innerHTML=L.map(c=>`<li><span><b>${esc(c.nom)}</b><br><span class="note">${esc(c.date)} · barème ${esc(c.b)} · ${RK.data.results.filter(r=>r.c===c.id).length} résultats</span></span><button class="sm" data-del="${esc(c.id)}">Supprimer</button></li>`).join('')||'<li class="note">Aucune compétition.</li>'}
 $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-del]');if(!btn)return;

@@ -398,16 +398,18 @@ const RVIEWS={
  'poids':{t:'Par poids'}};
 let BI={}, JI={}, CI={};
 function rlInit(d){RL=d; BI=Object.fromEntries((d.bareme||[]).map(b=>[b[0],b])); JI=Object.fromEntries(d.judokas.map(j=>[j.id,j])); CI=Object.fromEntries(d.comps.map(c=>[c.id,c]));
-  const ss=[...new Set(d.comps.map(c=>seasonOf(c.date)))].sort(); const now=new Date(), cur=now.getMonth()>=7?now.getFullYear():now.getFullYear()-1;
+  const ss=[...new Set([...d.comps.map(c=>seasonOf(c.date)),...d.judokas.flatMap(j=>Object.keys(j.rep||{}).map(Number))])].sort(); const now=new Date(), cur=now.getMonth()>=7?now.getFullYear():now.getFullYear()-1;
   rS=ss.includes(cur)||!ss.length?cur:ss[ss.length-1]; RL.seasons=[...new Set([...ss,cur])].sort((a,b)=>b-a)}
 function rpts(r){const c=CI[r.c]; const b=c&&BI[c.b]; if(!b) return 0; let i=PLR.indexOf(r.p); if(i<0) return 0; if(r.s) i=6; if(r.x&&i>1) i=Math.max(1,i-1); return b[5][i]}
 function sums(){const m={}; for(const r of RL.results){const c=CI[r.c]; if(!c) continue; const y=seasonOf(c.date), o=m[r.j]=m[r.j]||{}; o[y]=(o[y]||0)+rpts(r)} return m}
-function capital(m,id,y){const o=m[id]; if(!o) return 0; let cap=0; for(let s=Math.min(...Object.keys(o).map(Number)); s<y; s++) cap=Math.round((cap+(o[s]||0))/2); return cap}
+function capital(m,id,y){const o=m[id]||{}, rep=(JI[id]&&JI[id].rep)||{}; const ks=Object.keys(rep).map(Number).filter(s=>s<=y); let s0, cap=0;
+  if(ks.length){s0=Math.max(...ks); cap=Number(rep[s0])||0} else {const ys=Object.keys(o).map(Number); if(!ys.length) return 0; s0=Math.min(...ys)}
+  for(let s=s0; s<y; s++) cap=(cap+(o[s]||0))/2; return Math.round(cap*100)/100}
 function rank(pool,f){const S=rS, acc={}, m=sums();
   for(const r of RL.results){const c=CI[r.c]; if(!c||seasonOf(c.date)!==S||(pool&&BI[c.b]?.[1]!==pool)) continue; const j=JI[r.j]; if(!j||!f(j,S)) continue;
     const a=acc[j.id]=acc[j.id]||{j,pts:0,n:0,best:-1}; a.pts+=rpts(r); a.n++; a.best=Math.max(a.best,PLR.indexOf(r.p))}
-  for(const id in m){const j=JI[id]; if(j&&!acc[id]&&f(j,S)&&capital(m,id,S)>0) acc[id]={j,pts:0,n:0,best:-1}}
-  for(const id in acc){const a=acc[id]; a.cap=capital(m,id,S); a.sai=a.pts; a.pts=a.cap+a.sai}
+  for(const j of RL.judokas){if(!acc[j.id]&&f(j,S)&&capital(m,j.id,S)>0) acc[j.id]={j,pts:0,n:0,best:-1}}
+  for(const id in acc){const a=acc[id]; a.cap=capital(m,id,S); a.sai=a.pts; a.pts=Math.round((a.cap+a.sai)*100)/100}
   const rows=Object.values(acc).sort((a,b)=>b.pts-a.pts||b.best-a.best||a.j.nom.localeCompare(b.j.nom));
   rows.forEach((x,i)=>x.rk=i&&rows[i-1].pts===x.pts?rows[i-1].rk:i+1); return rows}
 const fmtP=n=>Number.isInteger(n)?String(n):n.toLocaleString('fr-FR',{maximumFractionDigits:2});
@@ -439,7 +441,7 @@ function renderRanking(){
       ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${athLink(x.j)}</b><small>${esc(x.j.club||'')}</small></td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${esc(x.j.poids||'')} kg</td><td class="hm n">${x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
     }
   }
-  h+=`<p class="rnote">Points = capital de départ (moitié arrondie du total de la saison précédente) + points marqués sur la saison en cours, d'après le barème de la Fédération. La saison va du 1er août au 31 juillet.</p>`;
+  h+=`<p class="rnote">Points = capital de départ (moitié du total de la saison précédente) + points marqués sur la saison en cours, d'après le barème de la Fédération. La saison va du 1er août au 31 juillet.</p>`;
   rsheet.innerHTML=h;
   const rqi=document.getElementById('rq'); if(rqi&&document.activeElement===document.body&&rq) {rqi.focus(); rqi.setSelectionRange(rq.length,rq.length)}
 }
