@@ -381,7 +381,10 @@ const PLR=['NC0','NC1','9','7','5','3','2','1'];
 const PLLR={NC0:'NC',NC1:'NC (1 victoire)','9':'8e / 9e','7':'6e / 7e','5':'4e / 5e','3':'3e','2':'2e','1':'1er'};
 const WR={MIN:{M:['-34','-38','-42','-46','-50','-55','-60','-66','-73','+73'],F:['-36','-40','-44','-48','-52','-57','-63','-70','+70']},
   CAD:{M:['-50','-55','-60','-66','-73','-81','-90','+90'],F:['-40','-44','-48','-52','-57','-63','-70','+70']},
-  SEN:{M:['-55','-60','-66','-73','-81','-90','-100','+100'],F:['-44','-48','-52','-57','-63','-70','-78','+78']}};
+  SEN:{M:['-60','-66','-73','-81','-90','-100','+100'],F:['-48','-52','-57','-63','-70','-78','+78']}};
+// range un poids dans la catégorie du tableau : plus léger que la première, il va dans la première ; plus lourd que la dernière « - », il va dans la « + »
+function wCat(w,cats){const m=String(w||'').match(/^([-+])(\d+)/); if(!m) return null; const n=+m[2], minus=cats.filter(c=>c[0]==='-'), plus=cats.find(c=>c[0]==='+');
+  if(m[1]==='+') return plus||null; const c=minus.find(c=>+c.slice(1)>=n); return c||plus||null}
 const seasonOf=iso=>{const [y,m]=iso.split('-').map(Number);return m>=8?y:y-1};
 const yearOf=j=>Number(j.annee||String(j.naissance||'').slice(0,4))||0;
 function ageCat(j,S){const y=yearOf(j); if(!y) return {k:'?',l:'?'}; const a=S+1-y;
@@ -424,11 +427,11 @@ function renderRanking(){
   if(rV==='poids'){
     const f=(j,S)=>j.sexe===pSexe&&(pGrp==='CAD'?ageCat(j,S).k==='CAD':['JUN','SEN','VET'].includes(ageCat(j,S).k));
     const rows=rank('Elite',f), cats=WR[pGrp][pSexe], by={};
-    for(const x of rows){const k=cats.includes(x.j.poids)?x.j.poids:'Autre'; (by[k]=by[k]||[]).push(x)}
+    for(const x of rows){const k=wCat(x.j.poids,cats); if(k) (by[k]=by[k]||[]).push(x)}
     h+=`<div class="rkbar"><div class="seg" id="rps"><button type="button" data-v="M" aria-pressed="${pSexe==='M'}">Hommes</button><button type="button" data-v="F" aria-pressed="${pSexe==='F'}">Femmes</button></div>
     <div class="seg" id="rpg"><button type="button" data-v="CAD" aria-pressed="${pGrp==='CAD'}">Cadets</button><button type="button" data-v="SEN" aria-pressed="${pGrp==='SEN'}">Juniors, séniors, vétérans</button></div></div>
-    <div class="wgrid">${[...cats,...(by.Autre?['Autre']:[])].map(k=>{const l=by[k]||[]; l.forEach((x,i)=>x.r2=i&&l[i-1].pts===x.pts?l[i-1].r2:i+1);
-      return `<div class="wcard"><h3>${k==='Autre'?'Autre':esc(k)+' kg'}<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.r2}</span><span class="x">${athLink(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
+    <div class="wgrid">${cats.map(k=>{const l=by[k]||[]; l.forEach((x,i)=>x.r2=i&&l[i-1].pts===x.pts?l[i-1].r2:i+1);
+      return `<div class="wcard"><h3>${esc(k)} kg<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.r2}</span><span class="x">${athLink(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
   } else {
     const V=RVIEWS[rV]; let rows=rank(V.pool,V.f); const total=rows.length; if(V.top) rows=rows.filter(x=>x.rk<=V.top);
     const t=norm(rq.trim()); const shown=t?rows.filter(x=>norm(x.j.nom+' '+x.j.prenom+' '+(x.j.club||'')).includes(t)):rows;
