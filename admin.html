@@ -64,7 +64,8 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
 <!-- ============ PALMARÈS ============ -->
 <div id="tpal">
 <section>
-  <h2>Importer une compétition dans le palmarès</h2>
+  <h2>Ajouter des résultats au palmarès</h2>
+  <label for="pC">Compétition</label><select id="pC"></select>
   <div class="row">
     <div><label for="pT">Nom de la compétition</label><input id="pT" placeholder="Coupe de Tahiti 2027"></div>
     <div><label for="pD">Date</label><input id="pD" type="date"></div>
@@ -72,7 +73,8 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   </div>
   <label for="pF">Fichier de résultats (Excel .xlsx, .xls ou .csv)</label>
   <input id="pF" type="file" accept=".xlsx,.xls,.csv">
-  <p class="note">Le fichier doit avoir une ligne de titres avec au moins : Nom (et Prénom si séparé), Place (ou Classement), Catégorie, Club. Une place qui n'est pas un chiffre (ex. « 2e tour ») est gardée en texte.</p>
+  <div class="acts"><button id="pAdd">Saisir un résultat à la main</button></div>
+  <p class="note">Pour un seul résultat, cliquez sur « Saisir un résultat à la main » sans choisir de fichier. Le fichier doit avoir une ligne de titres avec au moins : Nom (et Prénom si séparé), Place (ou Classement), Catégorie, Club. Une place qui n'est pas un chiffre (ex. « 2e tour ») est gardée en texte.</p>
   <div id="pRev"></div>
   <div id="pMsg"></div>
 </section>
@@ -94,7 +96,8 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
 <!-- ============ RANKING ============ -->
 <div id="trk" hidden>
 <section>
-  <h2>Importer une compétition dans la ranking list</h2>
+  <h2>Ajouter des résultats à la ranking list</h2>
+  <label for="rC">Compétition</label><select id="rC"></select>
   <div class="row">
     <div><label for="rT">Nom de la compétition</label><input id="rT" placeholder="Championnat de Polynésie Minimes"></div>
     <div><label for="rD">Date</label><input id="rD" type="date"></div>
@@ -103,6 +106,7 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   <label for="rB">Ligne du barème</label><select id="rB"></select>
   <label for="rF">Fichier de résultats (Excel .xlsx, .xls ou .csv)</label>
   <input id="rF" type="file" accept=".xlsx,.xls,.csv">
+  <div class="acts"><button id="rAdd">Saisir un résultat à la main</button></div>
   <p class="note">Colonnes reconnues : Nom, Prénom, Place, Poids, Club, et pour les nouveaux combattants Sexe (M ou F) et Naissance (année ou date). Seule l'année de naissance est publiée.</p>
   <div id="rRev"></div>
   <div id="rMsg"></div>
@@ -202,7 +206,11 @@ const slug=s=>norm(s).replace(/ /g,'-').slice(0,40);
 
 /* ---------- PALMARÈS ---------- */
 const LV=[['local_tournoi','Tournois locaux'],['local_chpt','Championnats locaux'],['fra','Championnats de France'],['inter_tournoi','Tournois internationaux et nationaux (hors IJF)'],['ijf','Tournois internationaux IJF'],['inter_chpt','Championnats internationaux']];
-function fillLevels(){$('pL').innerHTML=LV.map(l=>`<option value="${l[0]}">${esc(l[1])}</option>`).join('')}
+function fillLevels(){$('pL').innerHTML=LV.map(l=>`<option value="${l[0]}">${esc(l[1])}</option>`).join('');fillPC()}
+function fillPC(){const v=$('pC').value;$('pC').innerHTML='<option value="">Nouvelle compétition</option>'+Object.values(PAL.data.comps).sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<option value="${esc(c.id)}">${esc(c.date)} · ${esc(c.title)}</option>`).join('');if(v&&PAL.data.comps[v])$('pC').value=v}
+$('pC').onchange=()=>{const c=PAL.data.comps[$('pC').value];$('pT').value=c?c.title:'';$('pD').value=c?c.date:'';if(c)$('pL').value=c.level};
+const pBlank=()=>({nom:'',prenom:'',place:'1',cat:'',club:'',rk:1,lab:'',on:true});
+$('pAdd').onclick=()=>{pRows.push(pBlank());renderPRev()};
 let pRows=[];
 const findA=(nom,pre)=>{const k=tkey(nom+' '+pre);return PAL.data.athletes.find(a=>tkey(a.name)===k)};
 $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('pMsg','Lecture du fichier…');
@@ -213,26 +221,28 @@ function renderPRev(){
   if(!pRows.length){$('pRev').innerHTML='';return}
   const nNew=pRows.filter(r=>r.on&&!findA(r.nom,r.prenom)).length;
   $('pRev').innerHTML=`<h3>Vérification : ${pRows.length} lignes, ${nNew} nouveau(x) judoka(s)</h3><div class="scroll"><table><thead><tr><th>Garder</th><th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Place</th><th>Club</th><th></th></tr></thead><tbody>${pRows.map((r,i)=>`<tr data-i="${i}"><td><input type="checkbox" data-k="on" ${r.on?'checked':''}></td><td><input data-k="nom" value="${esc(r.nom)}"></td><td><input data-k="prenom" value="${esc(r.prenom)}"></td><td><input data-k="cat" value="${esc(r.cat)}"></td><td><input data-k="place" value="${esc(r.place)}" style="width:90px"></td><td><input data-k="club" value="${esc(r.club)}"></td><td>${findA(r.nom,r.prenom)?'<span class="tag ok">connu</span>':'<span class="tag new">nouveau</span>'}</td></tr>`).join('')}</tbody></table></div>
-  <div class="acts"><button class="pri" id="pSave">Publier sur le site</button><button id="pCancel">Annuler</button></div>`;
+  <div class="acts"><button id="pMore">Ajouter une ligne</button><button class="pri" id="pSave">Publier sur le site</button><button id="pCancel">Annuler</button></div>`;
 }
 $('pRev').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=pRows[+tr.dataset.i],k=e.target.dataset.k;
   r[k]=k==='on'?e.target.checked:e.target.value.trim();if(k==='nom')r.nom=r.nom.toUpperCase();if(k==='place'){const n=parseInt(r.place,10);r.rk=n>0?n:null;r.lab=n>0?'':r.place}renderPRev()});
 $('pRev').addEventListener('click',async e=>{
   if(e.target.id==='pCancel'){pRows=[];$('pF').value='';renderPRev();return}
+  if(e.target.id==='pMore'){pRows.push(pBlank());renderPRev();return}
   if(e.target.id!=='pSave')return;
   const title=$('pT').value.trim(),date=$('pD').value,level=$('pL').value;
   if(!title||!date){msg('pMsg','Indiquez le nom et la date de la compétition.',true);return}
   const rows=pRows.filter(r=>r.on&&r.nom&&(r.rk||r.lab));if(!rows.length){msg('pMsg','Aucune ligne à publier.',true);return}
   e.target.disabled=true;msg('pMsg','Publication…');
   try{const cur=await getJSON('donnees/palmares.json');const d=cur.data||{comps:{},athletes:[]};
-    let id=slug(title)+'-'+date;let n=2;while(d.comps[id])id=slug(title)+'-'+date+'-'+n++;
-    d.comps[id]={id,title,date,level,note:''};
+    let id=$('pC').value;
+    if(id&&d.comps[id]){Object.assign(d.comps[id],{title,date,level})}
+    else{id=slug(title)+'-'+date;let n=2;while(d.comps[id])id=slug(title)+'-'+date+'-'+n++;d.comps[id]={id,title,date,level,note:''}}
     for(const r of rows){const nm=(r.nom+' '+r.prenom).trim();const k=tkey(nm);let a=d.athletes.find(x=>tkey(x.name)===k);
       if(!a){a={name:nm,club:r.club,results:[]};d.athletes.push(a)} else if(r.club)a.club=r.club;
-      a.results.push({c:id,cat:r.cat,rk:r.rk||20,...(r.lab?{lab:r.lab}:{})})}
+      a.results=a.results.filter(x=>!(x.c===id&&norm(x.cat)===norm(r.cat)));a.results.push({c:id,cat:r.cat,rk:r.rk||20,...(r.lab?{lab:r.lab}:{})})}
     d.athletes.sort((x,y)=>norm(x.name).localeCompare(norm(y.name)));
     PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : ajout de '+title);PAL.data=d;
-    pRows=[];$('pF').value='';renderPRev();renderPList();msg('pMsg',`« ${title} » publiée (${rows.length} résultats). Le site sera à jour dans une à deux minutes.`)}
+    pRows=[];$('pF').value='';renderPRev();renderPList();fillPC();$('pC').value=id;msg('pMsg',`« ${title} » : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`)}
   catch(err){msg('pMsg',errTxt(err),true);e.target.disabled=false}});
 function renderPList(){const q=norm($('pQ').value);const L=Object.values(PAL.data.comps).filter(c=>!q||norm(c.title).includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
   const cnt={};for(const a of PAL.data.athletes)for(const r of a.results)cnt[r.c]=(cnt[r.c]||0)+1;
@@ -243,7 +253,7 @@ $('pList').addEventListener('click',async e=>{const b=e.target.closest('button[d
   b.disabled=true;msg('pdMsg','Suppression…');
   try{const cur=await getJSON('donnees/palmares.json');const d=cur.data;const id=b.dataset.del;const t=d.comps[id]?.title||id;delete d.comps[id];
     for(const a of d.athletes)a.results=a.results.filter(r=>r.c!==id);d.athletes=d.athletes.filter(a=>a.results.length);
-    PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : suppression de '+t);PAL.data=d;renderPList();msg('pdMsg',`« ${t} » supprimée.`)}
+    PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : suppression de '+t);PAL.data=d;renderPList();fillPC();msg('pdMsg',`« ${t} » supprimée.`)}
   catch(err){msg('pdMsg',errTxt(err),true);b.disabled=false}});
 $('pJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!d||!d.comps||!Array.isArray(d.athletes))throw new Error("Ce fichier n'est pas un export du palmarès.");
@@ -255,7 +265,11 @@ $('pJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 const PL=['NC0','NC1','9','7','5','3','2','1'];
 const PLL={NC0:'NC (0 victoire)',NC1:'NC (1 victoire)','9':'8e / 9e','7':'6e / 7e','5':'4e / 5e','3':'3e','2':'2e','1':'1er'};
 function placeCode(s){s=String(s).trim();if(/^nc/i.test(s))return /1/.test(s)?'NC1':'NC0';const n=parseInt(s,10);if(!n)return 'NC0';if(n<=3)return String(n);if(n<=5)return '5';if(n<=7)return '7';if(n<=9)return '9';return 'NC0'}
-function fillBareme(){const B=RK.data.bareme;$('rB').innerHTML=['Minimes','Elite'].map(g=>`<optgroup label="Barème ${g}">${B.filter(b=>b[1]===g).map(b=>`<option value="${b[0]}">${b[0]} · ${esc(b[3])}${b[4]?' : '+esc(b[4]).slice(0,70):''} (1er ${b[5][7]} pts)</option>`).join('')}</optgroup>`).join('')}
+function fillBareme(){fillRC();const B=RK.data.bareme;$('rB').innerHTML=['Minimes','Elite'].map(g=>`<optgroup label="Barème ${g}">${B.filter(b=>b[1]===g).map(b=>`<option value="${b[0]}">${b[0]} · ${esc(b[3])}${b[4]?' : '+esc(b[4]).slice(0,70):''} (1er ${b[5][7]} pts)</option>`).join('')}</optgroup>`).join('')}
+function fillRC(){const v=$('rC').value;$('rC').innerHTML='<option value="">Nouvelle compétition</option>'+[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<option value="${esc(c.id)}">${esc(c.date)} · ${esc(c.nom)}</option>`).join('');if(v&&RK.data.comps.some(c=>c.id===v))$('rC').value=v}
+$('rC').onchange=()=>{const c=RK.data.comps.find(x=>x.id===$('rC').value);$('rT').value=c?c.nom:'';$('rD').value=c?c.date:'';$('rLi').value=c?c.lieu||'':'';if(c)$('rB').value=c.b;renderRRev()};
+const rBlank=()=>({nom:'',prenom:'',place:'1',p:'1',w:'',club:'',sexe:'',annee:null,s:false,x:false,on:true});
+$('rAdd').onclick=()=>{rRows.push(rBlank());renderRRev()};
 const findJ=(nom,pre)=>{const k=tkey(nom+' '+pre);return RK.data.judokas.find(j=>tkey(j.nom+' '+j.prenom)===k)};
 const ptsOf=(r,b)=>{const B=RK.data.bareme.find(x=>x[0]===b);if(!B)return 0;let i=PL.indexOf(r.p);if(i<0)return 0;if(r.s)i=6;if(r.x&&i>1)i=Math.max(1,i-1);return B[5][i]};
 let rRows=[];
@@ -269,12 +283,13 @@ function renderRRev(){
   <td><select data-k="p">${PL.slice().reverse().map(x=>`<option value="${x}" ${x===r.p?'selected':''}>${PLL[x]}</option>`).join('')}</select></td><td><input data-k="w" value="${esc(r.w)}" style="width:80px"></td>
   <td><input type="checkbox" data-k="s" ${r.s?'checked':''}></td><td><input type="checkbox" data-k="x" ${r.x?'checked':''}></td>
   <td>${j?'<span class="tag ok">connu</span>':`<span style="display:flex;gap:4px"><select data-k="sexe" style="width:80px"><option value="">?</option><option ${r.sexe==='M'?'selected':''}>M</option><option ${r.sexe==='F'?'selected':''}>F</option></select><input data-k="annee" value="${esc(r.annee||'')}" placeholder="Année" style="width:90px"><input data-k="club" value="${esc(r.club)}" placeholder="Club"></span>`}</td><td>${ptsOf(r,b)}</td></tr>`}).join('')}</tbody></table></div>
-  <div class="acts"><button class="pri" id="rSave">Publier sur le site</button><button id="rCancel">Annuler</button></div>`;
+  <div class="acts"><button id="rMore">Ajouter une ligne</button><button class="pri" id="rSave">Publier sur le site</button><button id="rCancel">Annuler</button></div>`;
 }
 $('rRev').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=rRows[+tr.dataset.i],k=e.target.dataset.k;
   r[k]=e.target.type==='checkbox'?e.target.checked:e.target.value.trim();if(k==='nom')r.nom=r.nom.toUpperCase();if(k==='annee')r.annee=+r.annee||null;renderRRev()});
 $('rRev').addEventListener('click',async e=>{
   if(e.target.id==='rCancel'){rRows=[];$('rF').value='';renderRRev();return}
+  if(e.target.id==='rMore'){rRows.push(rBlank());renderRRev();return}
   if(e.target.id!=='rSave')return;
   const nom=$('rT').value.trim(),date=$('rD').value,b=$('rB').value;
   if(!nom||!date){msg('rMsg','Indiquez le nom et la date de la compétition.',true);return}
@@ -284,14 +299,15 @@ $('rRev').addEventListener('click',async e=>{
   e.target.disabled=true;msg('rMsg','Publication…');
   try{const cur=await getJSON('donnees/ranking.json');const d=cur.data&&cur.data.judokas?cur.data:RK.data;
     const nid=p=>{let i=1;const ids=new Set([...d.judokas.map(j=>j.id),...d.comps.map(c=>c.id)]);while(ids.has(p+'g'+i))i++;return p+'g'+i};
-    const cid=nid('c');d.comps.push({id:cid,nom,date,lieu:$('rLi').value.trim(),b});
+    let cid=$('rC').value;const ex=d.comps.find(c=>c.id===cid);
+    if(ex)Object.assign(ex,{nom,date,lieu:$('rLi').value.trim(),b});else{cid=nid('c');d.comps.push({id:cid,nom,date,lieu:$('rLi').value.trim(),b})}
     for(const r of rows){const k=tkey(r.nom+' '+r.prenom);let j=d.judokas.find(x=>tkey(x.nom+' '+x.prenom)===k);
       if(!j){j={id:nid('j'),nom:r.nom,prenom:r.prenom,sexe:r.sexe,annee:r.annee,poids:r.w||'',club:r.club||''};d.judokas.push(j)}
       else if(r.w)j.poids=r.w;
-      const o={c:cid,j:j.id,p:r.p,w:r.w||j.poids};if(r.s)o.s=1;if(r.x)o.x=1;d.results.push(o)}
+      const o={c:cid,j:j.id,p:r.p,w:r.w||j.poids};if(r.s)o.s=1;if(r.x)o.x=1;d.results=d.results.filter(x=>!(x.c===cid&&x.j===j.id));d.results.push(o)}
     d.maj=new Date().toISOString();
     RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : ajout de '+nom);RK.data=d;
-    rRows=[];$('rF').value='';renderRRev();renderRList();msg('rMsg',`« ${nom} » publiée (${rows.length} résultats). Le site sera à jour dans une à deux minutes.`)}
+    rRows=[];$('rF').value='';renderRRev();renderRList();fillRC();$('rC').value=cid;msg('rMsg',`« ${nom} » : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`)}
   catch(err){msg('rMsg',errTxt(err),true);e.target.disabled=false}});
 function renderRList(){const L=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
   $('rList').innerHTML=L.map(c=>`<li><span><b>${esc(c.nom)}</b><br><span class="note">${esc(c.date)} · barème ${esc(c.b)} · ${RK.data.results.filter(r=>r.c===c.id).length} résultats</span></span><button class="sm" data-del="${esc(c.id)}">Supprimer</button></li>`).join('')||'<li class="note">Aucune compétition.</li>'}
@@ -300,7 +316,7 @@ $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button
   btn.disabled=true;msg('rdMsg','Suppression…');
   try{const cur=await getJSON('donnees/ranking.json');const d=cur.data;const id=btn.dataset.del;const t=(d.comps.find(c=>c.id===id)||{}).nom||id;
     d.comps=d.comps.filter(c=>c.id!==id);d.results=d.results.filter(r=>r.c!==id);const used=new Set(d.results.map(r=>r.j));d.judokas=d.judokas.filter(j=>used.has(j.id));d.maj=new Date().toISOString();
-    RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : suppression de '+t);RK.data=d;renderRList();msg('rdMsg',`« ${t} » supprimée.`)}
+    RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : suppression de '+t);RK.data=d;renderRList();fillRC();msg('rdMsg',`« ${t} » supprimée.`)}
   catch(err){msg('rdMsg',errTxt(err),true);btn.disabled=false}});
 $('rJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.judokas)||!Array.isArray(d.results))throw new Error("Ce fichier n'est pas un export de la ranking list.");
