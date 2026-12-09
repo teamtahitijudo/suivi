@@ -4,6 +4,12 @@ Site public en lecture seule : palmarès de chaque judoka, résultats par compé
 
 ## Mettre à jour les résultats
 
+### Avec la page Administration (le plus simple)
+
+Ouvrez `admin.html` (lien « Administration » en bas du site), collez votre code d'accès (jeton GitHub), puis importez un fichier Excel ou CSV : vous vérifiez les lignes et cliquez sur « Publier sur le site ». Sans code, personne ne peut rien modifier.
+
+### Avec les maquettes privées
+
 Les données du site sont deux fichiers du dossier `donnees/` :
 
 | Fichier | D'où il vient |
