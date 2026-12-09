@@ -460,7 +460,7 @@ function renderRanking(){
   const S=rS;
   let h=`<div class="who" style="border:0;padding:0;margin-bottom:10px"><div><h2>Ranking list polynésienne</h2><div class="club">Classement par points de la Fédération Polynésienne de Judo${RL.maj?' · mis à jour le '+esc(fd(String(RL.maj).slice(0,10))):''}</div></div></div>
   <div class="rkbar"><label for="rsea" style="font-size:14px">Saison</label><select id="rsea">${RL.seasons.map(y=>`<option value="${y}" ${y===S?'selected':''}>${y}-${y+1}</option>`).join('')}</select>
-  ${rV!=='poids'?`<input id="rq" type="search" placeholder="Rechercher un nom" value="${esc(rq)}" aria-label="Rechercher dans le classement" style="flex:1;min-width:180px">`:''}<button type="button" class="rbtn" id="rpdf">Éditer le classement</button></div>
+  ${rV!=='poids'?`<input id="rq" type="search" placeholder="Rechercher un nom" value="${esc(rq)}" aria-label="Rechercher dans le classement" style="flex:1;min-width:180px">`:''}<button type="button" class="rbtn" id="rpdf">Éditer le classement</button><button type="button" class="rbtn" id="rbar">Barèmes</button></div>
   <div class="pills" id="rpills">${Object.entries(RVIEWS).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${k===rV}">${v.t}</button>`).join('')}</div>`;
   if(rV==='poids'){
     h+=`<div class="rkbar"><div class="seg" id="rps"><button type="button" data-v="M" aria-pressed="${pSexe==='M'}">Hommes</button><button type="button" data-v="F" aria-pressed="${pSexe==='F'}">Femmes</button></div>
@@ -522,6 +522,9 @@ function rankingDoc(){const S=rS, LOGO=document.querySelector('.logo img').src, 
   return {title, html:`<div class="ah"><img src="${LOGO}" alt=""><h4><b>F</b>édération <b>P</b>olynésienne de <b>J</b>udo</h4><img src="${LOGO}" alt=""></div><div class="rule"></div>
   <p class="place">Pirae, le ${esc(today)}</p><div class="rt">Ranking List PYF Judo · ${esc(title)}</div><p class="rs">${esc(sub)}</p>${body}
   <div class="foot">FPJ – Dojo Fédéral de la Fautaua, BP 52972, 98716 Pirae, Tahiti, Polynésie Française</div>`}}
+function showBareme(){const B=RL.bareme||[], C=[7,6,5,4,3,2,1,0], L=['1er','2e','3e','5e','7e','9e','NC 1 v.','NC 0 v.'];
+  const tb=g=>{const R=B.filter(b=>b[1]===g); return R.length?`<h3 style="margin:18px 0 6px">Barème ${g==='Minimes'?'Minimes':'Elite (cadets, juniors, séniors)'}</h3><div class="scroll"><table class="pgt"><thead><tr><th>Compétition</th>${L.map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${R.map(b=>`<tr><td style="text-align:left;min-width:220px"><b>${esc(b[3])}</b> <span class="rnote">${esc(b[0])} · ${esc(b[2])}</span>${b[4]?`<small style="display:block;color:var(--mute);font-size:13px">${esc(b[4])}</small>`:''}</td>${C.map(c=>`<td>${fmtP(b[5][c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''};
+  openOv('Barèmes de la ranking list',`<p class="rnote" style="margin:0">Points gagnés selon la place obtenue et le niveau de la compétition. NC 1 v. : non classé avec une victoire ; NC 0 v. : non classé sans victoire. Seul dans sa catégorie : points de la 2e place. Aucun étranger dans la catégorie : les points d'une place de moins.</p>${tb('Minimes')}${tb('Elite')}`)}
 function fitPaper(){const w=ovb.querySelector('.ovpaper'), a=w&&w.querySelector('.a4'); if(!a) return; const k=Math.min(1,(w.clientWidth-24)/794); a.style.transform=`scale(${k})`; a.parentElement.style.height=(a.offsetHeight*k)+'px'}
 function showDoc(){const d=rankingDoc();
   openOv('Éditer le classement',`<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="rbtn pri" id="dpdf">Télécharger le PDF</button><span class="rnote" style="margin:0;align-self:center">${esc(d.title)} · saison ${rS}-${rS+1}</span></div>
@@ -536,7 +539,7 @@ ovb.addEventListener('click',async e=>{const b=e.target.closest('#dpdf'); if(!b)
     b.textContent='PDF téléchargé'}
   catch(err){b.textContent=err&&err.message==='load'?'Connexion nécessaire pour le PDF':'Le PDF n\'a pas pu être créé'}
   holder.remove(); setTimeout(()=>{b.textContent=old;b.disabled=false},2500)});
-rsheet.addEventListener('click',e=>{const pg=e.target.closest('button[data-prog]'); if(pg){showProg(pg.dataset.prog); return} if(e.target.closest('#rpdf')){showDoc(); return} const b=e.target.closest('#rpills button'); if(b){rV=b.dataset.v; renderRanking(); return}
+rsheet.addEventListener('click',e=>{const pg=e.target.closest('button[data-prog]'); if(pg){showProg(pg.dataset.prog); return} if(e.target.closest('#rpdf')){showDoc(); return} if(e.target.closest('#rbar')){showBareme(); return} const b=e.target.closest('#rpills button'); if(b){rV=b.dataset.v; renderRanking(); return}
   const s=e.target.closest('#rps button'); if(s){pSexe=s.dataset.v; renderRanking(); return}
   const g=e.target.closest('#rpg button'); if(g){pGrp=g.dataset.v; renderRanking(); return}
   const a=e.target.closest('a.ath'); if(a){e.preventDefault(); tab('J'); show(a.getAttribute('href').slice(1),false); scrollTo({top:0,behavior:'smooth'})}});

@@ -92,6 +92,11 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   <div id="pRev"></div>
   <div id="pMsg"></div>
 </section>
+<section id="srSec" hidden>
+  <h2>Synchroniser avec la Ranking list</h2>
+  <div id="srBody"></div>
+  <div id="srMsg"></div>
+</section>
 <section>
   <h2>Compétitions du palmarès</h2>
   <p class="note">Supprimer une compétition retire tous ses résultats. Pour la corriger, supprimez-la puis réimportez le fichier corrigé.</p>
@@ -167,6 +172,13 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
   <h2>Compétitions de la ranking list</h2>
   <ul class="cl" id="rList"></ul>
   <div id="rdMsg"></div>
+</section>
+<section>
+  <h2>Barème des points</h2>
+  <p class="note">Le barème donne les points de chaque place selon le niveau de la compétition. Il est visible par tous sur le site (bouton « Barèmes » de la Ranking list).</p>
+  <div class="acts"><button id="bEdit">Modifier le barème</button></div>
+  <div id="bBody"></div>
+  <div id="bMsg"></div>
 </section>
 <section>
   <h2>Remplacer toute la ranking list</h2>
@@ -285,7 +297,7 @@ $('pRev').addEventListener('click',async e=>{
   const rows=pRows.filter(r=>r.on&&r.nom&&(r.rk||r.lab));
   const id=await savePal($('pC').value,$('pT').value.trim(),$('pD').value,$('pL').value,rows,'pMsg',e.target);
   if(id){pRows=[];$('pF').value='';renderPRev();$('pC').value=id}});
-async function savePal(sel,title,date,level,rows,box,btn){
+async function savePal(sel,title,date,level,rows,box,btn,noSync){
   if(!title||!date){msg(box,'Indiquez le nom et la date de la compétition.',true);return}
   if(!rows.length){msg(box,'Aucun résultat à publier : indiquez au moins le nom et la place.',true);return}
   btn.disabled=true;msg(box,'Publication…');
@@ -298,7 +310,7 @@ async function savePal(sel,title,date,level,rows,box,btn){
       a.results=a.results.filter(x=>!(x.c===id&&norm(x.cat)===norm(r.cat)));a.results.push({c:id,cat:r.cat,rk:r.rk||20,...(r.lab?{lab:r.lab}:{})})}
     d.athletes.sort((x,y)=>norm(x.name).localeCompare(norm(y.name)));
     PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : ajout de '+title);PAL.data=d;
-    renderPList();fillPC();fillManual();btn.disabled=false;msg(box,`« ${title} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);return id}
+    renderPList();fillPC();fillManual();btn.disabled=false;msg(box,`« ${title} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);if(!noSync)offerSyncRk({title,date},rows);return id}
   catch(err){msg(box,errTxt(err),true);btn.disabled=false}}
 function renderPList(){const q=norm($('pQ').value);const L=Object.values(PAL.data.comps).filter(c=>!q||norm(c.title).includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
   const cnt={};for(const a of PAL.data.athletes)for(const r of a.results)cnt[r.c]=(cnt[r.c]||0)+1;
@@ -349,7 +361,7 @@ $('rRev').addEventListener('click',async e=>{
   if(e.target.id!=='rSave')return;
   const cid=await saveRk($('rC').value,$('rT').value.trim(),$('rD').value,$('rLi').value.trim(),$('rB').value,rRows.filter(r=>r.on&&r.nom),'rMsg',e.target);
   if(cid){rRows=[];$('rF').value='';renderRRev();$('rC').value=cid}});
-async function saveRk(sel,nom,date,lieu,b,rows,box,btn){
+async function saveRk(sel,nom,date,lieu,b,rows,box,btn,noSync){
   if(!nom||!date){msg(box,'Indiquez le nom et la date de la compétition.',true);return}
   if(!rows.length){msg(box,'Aucun résultat à publier.',true);return}
   const bad=rows.filter(r=>!findJ(r.nom,r.prenom)&&(!r.sexe||!r.annee));
@@ -365,7 +377,7 @@ async function saveRk(sel,nom,date,lieu,b,rows,box,btn){
       const o={c:cid,j:j.id,p:r.p,w:r.w||j.poids};if(r.s)o.s=1;if(r.x)o.x=1;d.results=d.results.filter(x=>!(x.c===cid&&x.j===j.id));d.results.push(o)}
     d.maj=new Date().toISOString();
     RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : ajout de '+nom);RK.data=d;
-    renderRList();fillRC();fillManual();btn.disabled=false;msg(box,`« ${nom} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);offerSync({nom,date},rows);return cid}
+    renderRList();fillRC();fillManual();btn.disabled=false;msg(box,`« ${nom} » (${date}) : ${rows.length} résultat(s) publié(s). Le site sera à jour dans une à deux minutes.`);if(!noSync)offerSync({nom,date},rows);return cid}
   catch(err){msg(box,errTxt(err),true);btn.disabled=false}}
 
 /* ---------- REPRISE DU CLASSEMENT EXISTANT ---------- */
@@ -478,8 +490,93 @@ $('syBody').addEventListener('click',async e=>{if(!SY)return;
   if(e.target.id!=='syGo')return;
   const rows=SY.rows.filter(r=>r.on&&r.rk).map(r=>({nom:r.nom,prenom:r.prenom,club:r.club,cat:r.cat,rk:r.rk}));
   const bad=rows.filter(r=>!r.cat);if(bad.length){msg('syMsg','Catégorie manquante pour : '+bad.map(r=>r.nom+' '+r.prenom).join(', '),true);return}
-  const id=await savePal(SY.sel,$('syT').value.trim(),$('syD').value,$('syL').value,rows,'syMsg',e.target);
+  const id=await savePal(SY.sel,$('syT').value.trim(),$('syD').value,$('syL').value,rows,'syMsg',e.target,true);
   if(id){const m=$('syMsg').innerHTML;SY=null;$('syBody').innerHTML='';msg('syMsg',m.replace(/<[^>]+>/g,''))}});
+
+/* ---------- SYNCHRONISATION PALMARÈS -> RANKING (même vérification) ---------- */
+let SR=null;
+const PLC=rk=>!rk?'NC0':rk<=3?String(rk):rk<=5?'5':rk<=7?'7':rk<=9?'9':'NC0';
+function guessRkComp(title,date){const L=RK.data.comps;const d=L.filter(c=>c.date===date);if(d.length){const k=new Set(tkey(title).split(' ').filter(w=>w.length>3));return d.map(c=>({c,s:tkey(c.nom).split(' ').filter(w=>k.has(w)).length})).sort((a,b)=>b.s-a.s)[0].c.id}
+  const t=L.find(c=>tkey(c.nom)===tkey(title)&&Math.abs(new Date(c.date)-new Date(date))<864e6);return t?t.id:''}
+function offerSyncRk(comp,rows){
+  const sel=guessRkComp(comp.title,comp.date),ex=RK.data.comps.find(c=>c.id===sel);
+  SR={nom:comp.title,date:comp.date,lieu:ex?ex.lieu||'':'',sel,b:ex?ex.b:'',
+    rows:rows.map(r=>{const j=findJ(r.nom,r.prenom);const cat=String(r.cat||'');const sx=r.sexe||(/(^|\s)F(\s|$)|fém|dame|fille/i.test(cat)?'F':/(^|\s)M(\s|$)|mascul|homme|garçon/i.test(cat)?'M':'');
+      return {nom:r.nom,prenom:r.prenom,club:r.club||'',p:r.lab&&!r.rk?'NC0':PLC(r.rk),w:r.w||normW(cat)||(j&&j.poids)||'',sexe:sx||(j&&j.sexe)||'',annee:r.annee||(j&&j.annee)||null,s:false,x:false,on:true,src:r.rk?(r.rk==1?'1er':r.rk+'e'):r.lab||''}})};
+  $('srSec').hidden=false;msg('srMsg','');renderSyncRk();$('srSec').scrollIntoView({behavior:'smooth',block:'start'})}
+function srChecks(){const d=RK.data,cid=SR.sel,B=d.bareme.find(x=>x[0]===SR.b),seen={};
+  return SR.rows.map(r=>{const k=tkey(r.nom+' '+r.prenom),j=d.judokas.find(x=>tkey(x.nom+' '+x.prenom)===k),notes=[];let lvl='ok';const up=l=>{if(lvl==='ok'||l==='bad')lvl=l};
+    if(j)notes.push('déjà dans la ranking list');else{notes.push('nouveau judoka dans la ranking list');
+      const near=d.judokas.filter(x=>tkey(x.nom)===tkey(r.nom)&&tkey(x.nom+' '+x.prenom)!==k).slice(0,3);if(near.length){notes.push('nom proche : '+near.map(x=>x.nom+' '+x.prenom).join(', ')+' (vérifiez l\'orthographe)');up('warn')}
+      if(!r.sexe||!r.annee){notes.push('sexe et année de naissance obligatoires');up('bad')}}
+    const an=r.annee||(j&&j.annee),S=+SR.date.slice(0,4)-(+SR.date.slice(5,7)<8?1:0);
+    if(B&&an){const a=S+1-an;if(B[1]==='Minimes'&&(a<13||a>14)){notes.push('n\'est pas minime cette saison (barème Minimes)');up('warn')}if(B[1]==='Elite'&&a<15){notes.push('trop jeune pour le barème Elite');up('warn')}}
+    if(!r.w){notes.push('poids manquant');up('warn')}
+    if(j&&cid){const old=d.results.find(x=>x.c===cid&&x.j===j.id);if(old){if(old.p===r.p){notes.push('déjà présent, identique');if(lvl==='ok')lvl='same'}else{notes.push(`déjà présent (${PLL[old.p]}) : sera remplacé`);up('warn')}}}
+    if(r.on&&seen[k]){notes.push('en double dans cette liste');up('warn')}seen[k]=1;
+    return {r,j,lvl,notes,pts:B?ptsOf(r,SR.b):null}})}
+function renderSyncRk(){if(!SR){$('srSec').hidden=true;return}const C=srChecks(),kept=C.filter(c=>c.r.on),bad=kept.filter(c=>c.lvl==='bad').length,warn=kept.filter(c=>c.lvl==='warn').length,same=kept.filter(c=>c.lvl==='same').length;
+  const fut=SR.date>new Date().toISOString().slice(0,10),comps=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
+  $('srBody').innerHTML=`<p class="note">Les résultats de « ${esc(SR.nom)} » sont enregistrés dans le palmarès. Voulez-vous aussi les ajouter à la Ranking list ? Vérifiez la liste ci-dessous, puis validez.</p>
+  <label for="srC">Compétition de la ranking list</label><select id="srC"><option value="">Nouvelle compétition</option>${comps.map(c=>`<option value="${esc(c.id)}" ${c.id===SR.sel?'selected':''}>${esc(c.date.split('-').reverse().join('/'))} · ${esc(c.nom)}</option>`).join('')}</select>
+  <div class="row"><div><label for="srT">Nom</label><input id="srT" value="${esc(SR.nom)}"></div><div><label for="srD">Date</label><input id="srD" type="date" value="${esc(SR.date)}"></div><div><label for="srL">Lieu</label><input id="srL" value="${esc(SR.lieu)}"></div></div>
+  <label for="srB">Ligne du barème</label><select id="srB"><option value="">Choisir…</option>${$('rB').innerHTML}</select>
+  <h3>Vérification avant mise en ligne</h3>
+  <ul class="note"><li>${kept.length} résultat(s) seront publiés dans la ranking list${same?`, dont ${same} déjà présent(s) à l'identique`:''}.</li>
+  ${SR.b?'':'<li><b>Choisissez la ligne du barème.</b></li>'}
+  ${bad?`<li><b>${bad} ligne(s) bloquante(s)</b> (en rouge) : complétez-les ou décochez-les.</li>`:''}
+  ${warn?`<li><b>${warn} point(s) à vérifier</b> (en orange).</li>`:(bad?'':'<li>Aucun point bloquant détecté.</li>')}
+  ${SR.sel?'<li>La compétition existe déjà dans la ranking list : les résultats y seront ajoutés.</li>':'<li>Une nouvelle compétition sera créée dans la ranking list.</li>'}
+  ${fut?'<li><b>La date est dans le futur.</b></li>':''}</ul>
+  <div class="scroll"><table><thead><tr><th>Garder</th><th>Judoka</th><th>Place au palmarès</th><th>Place ranking</th><th>Poids</th><th>Seul</th><th>Sans étranger</th><th>Nouveau : sexe, année</th><th>Points</th><th>Vérification</th></tr></thead><tbody>
+  ${C.map((c,i)=>`<tr data-i="${i}" style="${c.lvl==='bad'?'background:#fde2e2;color:#3a0000':c.lvl==='warn'?'background:#fff3e0;color:#2b1a00':''}"><td><input type="checkbox" data-k="on" ${c.r.on?'checked':''}></td><td>${esc(c.r.nom+' '+c.r.prenom)}<br><span class="note">${esc(c.r.club)}</span></td><td>${esc(c.r.src)}</td>
+  <td><select data-k="p">${PL.slice().reverse().map(x=>`<option value="${x}" ${x===c.r.p?'selected':''}>${PLL[x]}</option>`).join('')}</select></td><td><input data-k="w" value="${esc(c.r.w)}" style="width:70px"></td>
+  <td><input type="checkbox" data-k="s" ${c.r.s?'checked':''}></td><td><input type="checkbox" data-k="x" ${c.r.x?'checked':''}></td>
+  <td>${c.j?'<span class="tag ok">connu</span>':`<span style="display:flex;gap:4px"><select data-k="sexe" style="width:64px"><option value="">?</option><option ${c.r.sexe==='M'?'selected':''}>M</option><option ${c.r.sexe==='F'?'selected':''}>F</option></select><input data-k="annee" value="${esc(c.r.annee||'')}" placeholder="année" style="width:70px"></span>`}</td>
+  <td>${c.pts==null?'–':c.pts}</td><td class="note">${c.notes.map(esc).join(' · ')}</td></tr>`).join('')}</tbody></table></div>
+  <div class="acts"><button class="pri" id="srGo">Valider et publier dans la ranking list</button><button id="srNo">Ne pas synchroniser</button></div>`;
+  $('srB').value=SR.b}
+$('srBody').addEventListener('change',e=>{if(!SR)return;const t=e.target;
+  if(t.id==='srC'){SR.sel=t.value;const c=RK.data.comps.find(x=>x.id===SR.sel);if(c){SR.b=c.b;SR.lieu=c.lieu||''}renderSyncRk();return}
+  if(t.id==='srB'){SR.b=t.value;renderSyncRk();return}if(t.id==='srT'){SR.nom=t.value.trim();return}if(t.id==='srD'){SR.date=t.value;renderSyncRk();return}if(t.id==='srL'){SR.lieu=t.value.trim();return}
+  const tr=t.closest('tr[data-i]');if(!tr)return;const r=SR.rows[+tr.dataset.i],k=t.dataset.k;
+  r[k]=t.type==='checkbox'?t.checked:t.value.trim();if(k==='annee')r.annee=+r.annee||null;if(k==='w')r.w=normW(r.w)||r.w;renderSyncRk()});
+$('srBody').addEventListener('click',async e=>{if(!SR)return;
+  if(e.target.id==='srNo'){SR=null;renderSyncRk();return}
+  if(e.target.id!=='srGo')return;
+  if(!SR.b){msg('srMsg','Choisissez la ligne du barème.',true);return}
+  const C=srChecks().filter(c=>c.r.on);const bad=C.filter(c=>c.lvl==='bad');if(bad.length){msg('srMsg','Lignes à compléter ou à décocher : '+bad.map(c=>c.r.nom+' '+c.r.prenom).join(', ')+'.',true);return}
+  const id=await saveRk(SR.sel,SR.nom,SR.date,SR.lieu,SR.b,C.map(c=>c.r),'srMsg',e.target,true);
+  if(id){SR=null;$('srBody').innerHTML=''}});
+
+/* ---------- BARÈME ---------- */
+let BE=null;const BCOL=[7,6,5,4,3,2,1,0],BLAB=['1er','2e','3e','5e','7e','9e','NC 1 v.','NC 0 v.'];
+function renderBareme(){if(!BE){$('bBody').innerHTML='';$('bEdit').hidden=false;return}$('bEdit').hidden=true;
+  const used=new Set(RK.data.comps.map(c=>c.b));
+  $('bBody').innerHTML=`<p class="note">Points par place. « Seul » dans sa catégorie donne les points de la 2e place. « Sans étranger » retire une place.</p>
+  <div class="scroll"><table><thead><tr><th>Code</th><th>Barème</th><th>Niveau</th><th>Compétition</th><th>Précision</th>${BLAB.map(l=>`<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
+  ${BE.map((b,i)=>`<tr data-i="${i}"><td><input data-k="0" value="${esc(b[0])}" style="width:62px"></td><td><select data-k="1"><option ${b[1]==='Minimes'?'selected':''}>Minimes</option><option ${b[1]==='Elite'?'selected':''}>Elite</option></select></td>
+  <td><input data-k="2" value="${esc(b[2])}" style="width:150px"></td><td><input data-k="3" value="${esc(b[3])}" style="width:170px"></td><td><input data-k="4" value="${esc(b[4])}" style="width:220px"></td>
+  ${BCOL.map(c=>`<td><input data-v="${c}" value="${b[5][c]}" inputmode="decimal" style="width:58px"></td>`).join('')}
+  <td>${used.has(b[0])?'<span class="note">utilisé</span>':'<button class="sm" data-rm>Retirer</button>'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="acts"><button id="bAdd">Ajouter une ligne</button><button class="pri" id="bSave">Publier le barème</button><button id="bCancel">Annuler</button></div>
+  <p class="note">Modifier les points change le classement de toutes les compétitions qui utilisent cette ligne.</p>`}
+$('bEdit').onclick=()=>{BE=JSON.parse(JSON.stringify(RK.data.bareme));renderBareme()};
+$('bBody').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const b=BE[+tr.dataset.i];
+  if(e.target.dataset.v!=null){b[5][+e.target.dataset.v]=Number(String(e.target.value).replace(',','.'))||0}else b[+e.target.dataset.k]=e.target.value.trim()});
+$('bBody').addEventListener('click',async e=>{
+  if(e.target.id==='bCancel'){BE=null;renderBareme();msg('bMsg','');return}
+  if(e.target.id==='bAdd'){BE.push(['','Elite','','','',[0,0,0,0,0,0,0,0]]);renderBareme();return}
+  const rm=e.target.closest('button[data-rm]');if(rm){BE.splice(+rm.closest('tr').dataset.i,1);renderBareme();return}
+  if(e.target.id!=='bSave')return;
+  const codes=BE.map(b=>b[0]);const dup=codes.filter((c,i)=>codes.indexOf(c)!==i);
+  if(codes.some(c=>!c)){msg('bMsg','Chaque ligne doit avoir un code.',true);return}if(dup.length){msg('bMsg','Code en double : '+[...new Set(dup)].join(', '),true);return}
+  const miss=RK.data.comps.filter(c=>!codes.includes(c.b));if(miss.length){msg('bMsg','Ces compétitions utilisent une ligne retirée : '+miss.map(c=>c.nom).join(', '),true);return}
+  e.target.disabled=true;msg('bMsg','Publication…');
+  try{const cur=await getJSON('donnees/ranking.json');const d=cur.data&&cur.data.judokas?cur.data:RK.data;d.bareme=BE;d.maj=new Date().toISOString();
+    RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : modification du barème');RK.data=d;BE=null;renderBareme();fillBareme();fillManual();
+    msg('bMsg','Barème publié. Le classement sera recalculé sur le site dans une à deux minutes.')}
+  catch(err){msg('bMsg',errTxt(err),true);e.target.disabled=false}});
 function renderRList(){const L=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
   $('rList').innerHTML=L.map(c=>`<li><span><b>${esc(c.nom)}</b><br><span class="note">${esc(c.date)} · barème ${esc(c.b)} · ${RK.data.results.filter(r=>r.c===c.id).length} résultats</span></span><button class="sm" data-del="${esc(c.id)}">Supprimer</button></li>`).join('')||'<li class="note">Aucune compétition.</li>'}
 $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-del]');if(!btn)return;
