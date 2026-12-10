@@ -29,7 +29,7 @@ Le site est à jour une à deux minutes plus tard. Le nouveau fichier remplace l
 
 Déposez une photo JPG dans le dossier `photos/`, nommée avec le nom et le prénom en minuscules, sans accents, séparés par des tirets, comme sur la fiche : par exemple `popoff-ambre.jpg` pour POPOFF Ambre. Sans photo, la fiche affiche les initiales.
 
-Ne publiez la photo d'un mineur qu'avec l'accord écrit de ses parents.
+L'accord de publication des photos est signé par chaque licencié (ou ses parents s'il est mineur) lors de la prise de licence. Le plus simple pour ajouter une photo : Admin, rubrique « Judokas ».
 
 ## Ce qui n'est pas sur le site public
 

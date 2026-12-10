@@ -616,21 +616,18 @@ $('jList').addEventListener('click',e=>{const b=e.target.closest('button[data-jo
 function openJ(o){const sp=o.a?splitName(o.a.name):{nom:o.j.nom,prenom:o.j.prenom};
   JS={o,key:jPhoto(o),photo:null,del:false,f:{nom:o.a?sp.nom:o.j.nom,prenom:o.a?sp.prenom:o.j.prenom,club:(o.a&&o.a.club)||(o.j&&o.j.club)||'',sexe:o.j?o.j.sexe||'':'',annee:o.j?o.j.annee||'':'',poids:o.j?o.j.poids||'':''}};
   $('jSec').hidden=false;msg('jMsg','');renderJ();$('jSec').scrollIntoView({behavior:'smooth',block:'start'})}
-function jMinor(){const y=+JS.f.annee;return !y||new Date().getFullYear()-y<18}
 function renderJ(){const o=JS.o,f=JS.f,ini=((f.prenom||'')[0]||'')+((f.nom||'')[0]||'');
   const img=JS.photo?`<img src="${JS.photo}" alt="Nouvelle photo">`:JS.saved?`<img src="${JS.saved}" alt="">`:JS.del?esc(ini.toUpperCase()):`<img src="photos/${esc(JS.key)}.jpg?t=${Date.now()}" alt="" onerror="this.replaceWith(document.createTextNode('${esc(ini.toUpperCase())}'))">`;
   $('jBody').innerHTML=`<h2>${esc(jName(o))}</h2><p class="note">Présent dans : ${[o.a?'le palmarès ('+o.a.results.length+' résultats)':'',o.j?'la ranking list':''].filter(Boolean).join(' et ')}.</p>
   <div class="jhead"><div><div class="jph">${img}</div>
     <label for="jF" style="margin-top:10px">Photo (JPG ou PNG)</label><input id="jF" type="file" accept="image/jpeg,image/png,image/webp">
     ${!JS.photo&&!JS.del?'<button class="sm" id="jDel" style="margin-top:6px">Retirer la photo</button>':'<button class="sm" id="jUndo" style="margin-top:6px">Annuler le changement de photo</button>'}
-    <p class="note">La photo est recadrée en carré (400 × 400).</p></div>
+    <p class="note">La photo est recadrée en carré (400 × 400). Accord de publication signé par chaque licencié à la prise de licence.</p></div>
   <div><div class="row"><div><label for="jN">Nom</label><input id="jN" data-f="nom" value="${esc(f.nom)}"></div><div><label for="jP">Prénom</label><input id="jP" data-f="prenom" value="${esc(f.prenom)}"></div></div>
   <div class="row"><div><label for="jK">Club</label><input id="jK" data-f="club" value="${esc(f.club)}"></div>
   ${o.j?`<div><label for="jS">Sexe</label><select id="jS" data-f="sexe"><option value="">?</option><option ${f.sexe==='M'?'selected':''}>M</option><option ${f.sexe==='F'?'selected':''}>F</option></select></div>
   <div><label for="jA">Année de naissance</label><input id="jA" data-f="annee" inputmode="numeric" value="${esc(f.annee)}"></div><div><label for="jW">Poids</label><input id="jW" data-f="poids" value="${esc(f.poids)}" placeholder="-60"></div>`:''}</div>
   ${o.j?'<p class="note">Seule l\'année de naissance est gardée et publiée, jamais la date complète. Elle sert à placer le judoka dans sa catégorie d\'âge.</p>':'<p class="note">Ce judoka n\'est pas dans la ranking list : sexe, année et poids n\'y sont pas utilisés.</p>'}
-  ${JS.photo&&jMinor()?`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="jOk" style="width:auto"> J'ai l'accord écrit des parents pour publier la photo de ce judoka mineur.</label>`:''}
-  ${JS.photo&&!jMinor()?`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="jOk" style="width:auto"> J'ai l'accord du judoka pour publier sa photo.</label>`:''}
   <div class="acts"><button class="pri" id="jSave">Enregistrer</button><button id="jClose">Fermer</button></div></div></div>`}
 $('jBody').addEventListener('input',e=>{const k=e.target.dataset.f;if(k&&JS)JS.f[k]=e.target.value.trim()});
 $('jBody').addEventListener('change',async e=>{if(!JS)return;const k=e.target.dataset.f;if(k){JS.f[k]=e.target.value.trim();if(k==='annee')renderJ();return}
@@ -647,7 +644,6 @@ $('jBody').addEventListener('click',async e=>{if(!JS)return;const t=e.target;
   if(t.id!=='jSave')return;const f=JS.f,o=JS.o;
   if(!f.nom||!f.prenom){msg('jMsg','Le nom et le prénom sont obligatoires.',true);return}
   if(o.j&&f.annee&&!/^(19|20)\d\d$/.test(String(f.annee))){msg('jMsg',"L'année de naissance doit avoir 4 chiffres, par exemple 2010.",true);return}
-  if(JS.photo&&!($('jOk')&&$('jOk').checked)){msg('jMsg',jMinor()?"Cochez l'accord écrit des parents avant de publier la photo.":"Cochez l'accord du judoka avant de publier la photo.",true);return}
   t.disabled=true;msg('jMsg','Enregistrement…');
   try{const nom=f.nom.toUpperCase(),prenom=f.prenom,full=nom+' '+prenom,newKey=pKey(o.a?full:nom+' '+prenom),label=full;
     if(o.a){const cur=await getJSON('donnees/palmares.json');const d=cur.data;const a=d.athletes.find(x=>tkey(x.name)===tkey(o.a.name));
