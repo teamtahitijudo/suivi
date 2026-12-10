@@ -25,6 +25,11 @@ Pour publier :
 
 Le site est à jour une à deux minutes plus tard. Le nouveau fichier remplace l'ancien (GitHub garde l'historique, on peut revenir en arrière).
 
+## Photos des athlètes
+
+Déposez une photo JPG dans le dossier `photos/`, nommée avec le nom et le prénom en minuscules, sans accents, séparés par des tirets, comme sur la fiche : par exemple `popoff-ambre.jpg` pour POPOFF Ambre. Sans photo, la fiche affiche les initiales.
+
+Ne publiez la photo d'un mineur qu'avec l'accord écrit de ses parents.
 
 ## Ce qui n'est pas sur le site public
 
