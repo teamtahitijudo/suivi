@@ -485,7 +485,7 @@ function renderRanking(){
     h+=`<div class="rkbar"><div class="seg" id="rps"><button type="button" data-v="M" aria-pressed="${pSexe==='M'}">Hommes</button><button type="button" data-v="F" aria-pressed="${pSexe==='F'}">Femmes</button></div>
     <div class="seg" id="rpg"><button type="button" data-v="CAD" aria-pressed="${pGrp==='CAD'}">Cadets</button><button type="button" data-v="SEN" aria-pressed="${pGrp==='SEN'}">Juniors, séniors, vétérans</button></div></div>
     <div class="wgrid">${poidsGroups().map(({k,l})=>{
-      return `<div class="wcard"><h3>${esc(k)} kg<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.rk}</span><span class="x">${athLink(x.j)}<br>${pgBtn(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
+      return `<div class="wcard"><h3>${esc(k)} kg<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.rk}</span><span class="x">${athLink(x.j)}<br>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
   } else {
     const {V,rows,total}=viewRows();
     const t=norm(rq.trim()); const shown=t?rows.filter(x=>norm(x.j.nom+' '+x.j.prenom+' '+(x.j.club||'')).includes(t)):rows;
@@ -495,7 +495,7 @@ function renderRanking(){
     else{
       if(!t) h+=podHTML(pod);
       h+=`<div class="scroll"><table class="rk"><thead><tr><th>Rang</th><th>Judoka</th>${sx?'<th class="hm">Genre</th>':''}<th class="hm">Catégorie</th><th class="hm n">Poids</th><th class="hm n">Compét.</th><th class="hm">Meilleur résultat</th><th class="hm n">Capital</th><th class="hm n">Saison</th><th class="n">Points</th></tr></thead><tbody>
-      ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${athLink(x.j)}</b><small>${esc(x.j.club||'')}</small>${pgBtn(x.j)}</td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${esc(x.j.poids||'')} kg</td><td class="hm n">${x.hist&&!x.n?'–':x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
+      ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${athLink(x.j)}</b><small>${esc(x.j.club||'')}</small>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${esc(x.j.poids||'')} kg</td><td class="hm n">${x.hist&&!x.n?'–':x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
     }
   }
   h+=`<p class="rnote">Points = capital de départ (moitié du total de la saison précédente) + points marqués sur la saison, d'après le barème de la Fédération. La saison va du 1er août au 31 juillet. Pour les saisons passées, le total vient des tableaux de la Fédération.</p>`;
