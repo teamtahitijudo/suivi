@@ -301,7 +301,7 @@ function show(id,scroll){
   cur=id; for(const b of list.querySelectorAll('button')) b.setAttribute('aria-current',b.dataset.id===id);
   const by={}; LV.forEach(l=>by[l.k]=[]);
   a.results.forEach(r=>by[C[r.c].level].push(r));
-  sheet.innerHTML=`<div class="who"><div class="idc"><div><h2>${esc(a.name)}</h2><div class="club">${esc(a.club||'Club non précisé')} · ${a.results.length} résultat${a.results.length>1?'s':''}</div><button class="btn" type="button" data-pdf="${a.id}" style="margin-top:10px">Télécharger le palmarès (PDF)</button></div></div>
+  sheet.innerHTML=`<div class="who"><div class="idc">${phHTML(a)}<div><h2>${esc(a.name)}</h2><div class="club">${esc(a.club||'Club non précisé')} · ${a.results.length} résultat${a.results.length>1?'s':''}</div><button class="btn" type="button" data-pdf="${a.id}" style="margin-top:10px">Télécharger le palmarès (PDF)</button></div></div>
   <div class="tally"><span class="med"><i style="background:var(--gold)"></i>${a.g}<small>or</small></span><span class="med"><i style="background:var(--silver)"></i>${a.s}<small>argent</small></span><span class="med"><i style="background:var(--bronze)"></i>${a.b}<small>bronze</small></span><span class="med">${top7(a.results)-a.g-a.s-a.b}<small>4e à 7e</small></span><span class="med">${a.results.length-top7(a.results)}<small>participations</small></span></div></div>
   <nav class="ladder" aria-label="Niveaux">${LV.map(l=>`<a href="#lv-${l.k}" class="${by[l.k].length?'':'zero'}"><b>${by[l.k].length}</b>${l.t}</a>`).join('')}</nav>
   ${LV.map(l=>{const rs=by[l.k].sort((x,y)=>C[y.c].date.localeCompare(C[x.c].date)||x.rk-y.rk);
