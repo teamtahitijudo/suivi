@@ -53,6 +53,18 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--sea);outli
 .med{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:var(--soft);font:600 22px/1 Outfit,sans-serif}
 .med i{width:22px;height:22px;border-radius:50%;display:inline-block;box-shadow:inset -3px -3px 0 rgba(0,0,0,.15),inset 2px 2px 0 rgba(255,255,255,.35)}
 .med small{font:500 13px Inter,sans-serif;color:var(--mute)}
+.scroll{overflow-x:auto;max-width:100%}.sheet{min-width:0}
+@media(max-width:600px){.mt{font-size:13.5px}.mt th,.mt td{padding:8px 4px}.mt thead th{font-size:11px}.mt th[scope=row]{font-size:13.5px;min-width:96px}.mt .mc{width:22px;height:22px;font-size:11.5px}}
+.mt{width:100%;border-collapse:collapse;margin:16px 0 6px;font-size:15px}
+.mt caption{text-align:left;font:600 17px Outfit,sans-serif;padding:0 0 8px}
+.mt th,.mt td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}
+.mt thead th{font:600 12.5px Inter,sans-serif;color:var(--mute);vertical-align:bottom;line-height:1.25}
+.mt th[scope=row],.mt thead th:first-child{text-align:left;font:500 15px Inter,sans-serif;color:var(--ink)}
+.mt th[scope=row] a{color:inherit;text-decoration:none}.mt th[scope=row] a:hover{text-decoration:underline}
+.mt td.z{color:var(--mute);opacity:.55}.mt td.t,.mt tr.tot td,.mt tr.tot th{font-weight:700}
+.mt tr.tot th,.mt tr.tot td{background:var(--soft);border-bottom:0}
+.mt .mc{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 13px Outfit,sans-serif;box-shadow:inset -3px -3px 0 rgba(0,0,0,.15),inset 2px 2px 0 rgba(255,255,255,.35)}
+.mt .mc.g{background:var(--gold);color:#2b2000}.mt .mc.s{background:var(--silver);color:#14202c}.mt .mc.b{background:var(--bronze);color:#fff}
 .ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:18px 0 6px}
 .ladder a{display:block;text-decoration:none;color:var(--ink);background:var(--soft);border-radius:8px;padding:10px;font-size:13px;line-height:1.3;min-height:44px}
 .ladder a b{display:block;font:600 22px/1 Outfit,sans-serif;margin-bottom:4px}
@@ -259,7 +271,7 @@ table.rv tr.new td:first-child{box-shadow:inset 3px 0 0 #d4a400}
 const DATA=await (await fetch('donnees/palmares.json',{cache:'no-cache'})).json();
 const LV=[
  {k:'local_tournoi',t:'Tournois locaux',ex:'Coupe de Tahiti, Open Aito Vahine, poules de sélection'},
- {k:'local_chpt',t:'Championnats locaux',ex:'Championnat de Polynésie'},
+ {k:'local_chpt',t:'Championnat de Polynésie',ex:'Championnat de Polynésie par catégories de poids et Open'},
  {k:'fra',t:'Championnats de France',ex:'Coupe de France minimes, cadets 1re, 2e et 3e division, espoirs, seniors 2e et 3e division. Toutes les participations : place, tour de la défaite ou non classé.'},
  {k:'inter_tournoi',t:'Tournois internationaux et nationaux (hors IJF)',ex:'Challenge ATN, Auckland, Rainier Cup, Peak, Winter US, tournois nationaux labellisés FFJDA (Troyes…)'},
  {k:'ijf',t:'Tournois internationaux IJF',ex:'Oceania Open, European Cup, Continental Open, Grand Prix, Grand Slam, Masters'},
@@ -273,6 +285,13 @@ stats();
 const fmt=n=>n.toLocaleString('fr-FR');
 const pl=r=>r.lab?`<span class="pl lab">${esc(r.lab)}</span>`:`<span class="pl ${r.rk<=3?'g'+r.rk:''}">${r.rk}${r.rk==1?'er':'e'}</span>`;
 const top7=rs=>rs.filter(r=>!r.lab).length;
+// colonne du tableau de synthèse : or, argent, bronze, 4e à 7e, autres classements, participations
+const colOf=r=>{if(r.lab) return /non class/i.test(r.lab)?5:4; const k=+r.rk; return k===1?0:k===2?1:k===3?2:k>=4&&k<=7?3:4};
+function medTable(a){const M=LV.map(()=>[0,0,0,0,0,0]); a.results.forEach(r=>{const i=LV.findIndex(l=>l.k===C[r.c].level); if(i>=0) M[i][colOf(r)]++});
+  const T=[0,1,2,3,4,5].map(c=>M.reduce((s,row)=>s+row[c],0)), cell=n=>`<td class="${n?'':'z'}">${n}</td>`;
+  return `<div class="scroll"><table class="mt"><caption>Les résultats de ${esc(a.name)}</caption><thead><tr><th scope="col">Rubrique</th><th scope="col"><span class="mc g" title="Or">1</span><br>Or</th><th scope="col"><span class="mc s" title="Argent">2</span><br>Argent</th><th scope="col"><span class="mc b" title="Bronze">3</span><br>Bronze</th><th scope="col">4e à 7e</th><th scope="col">Autres classe&shy;ments</th><th scope="col">Partici&shy;pations</th><th scope="col">Total</th></tr></thead>
+  <tbody>${LV.map((l,i)=>`<tr><th scope="row"><a href="#lv-${l.k}">${esc(l.t)}</a></th>${M[i].map(cell).join('')}<td class="t ${M[i].reduce((x,y)=>x+y,0)?'':'z'}">${M[i].reduce((x,y)=>x+y,0)}</td></tr>`).join('')}
+  <tr class="tot"><th scope="row">Total</th>${T.map(n=>`<td>${n}</td>`).join('')}<td>${a.results.length}</td></tr></tbody></table></div>`}
 function kpis(){document.getElementById('kA').firstChild.nodeValue=fmt(A.length);
 document.getElementById('kC').firstChild.nodeValue=fmt(Object.keys(C).length);
 document.getElementById('kR').firstChild.nodeValue=fmt(A.reduce((s,a)=>s+a.results.length,0));}
@@ -302,8 +321,8 @@ function show(id,scroll){
   const by={}; LV.forEach(l=>by[l.k]=[]);
   a.results.forEach(r=>by[C[r.c].level].push(r));
   sheet.innerHTML=`<div class="who"><div class="idc">${phHTML(a)}<div><h2>${esc(a.name)}</h2><div class="club">${esc(a.club||'Club non précisé')} · ${a.results.length} résultat${a.results.length>1?'s':''}</div><button class="btn" type="button" data-pdf="${a.id}" style="margin-top:10px">Télécharger le palmarès (PDF)</button></div></div>
-  <div class="tally"><span class="med"><i style="background:var(--gold)"></i>${a.g}<small>or</small></span><span class="med"><i style="background:var(--silver)"></i>${a.s}<small>argent</small></span><span class="med"><i style="background:var(--bronze)"></i>${a.b}<small>bronze</small></span><span class="med">${top7(a.results)-a.g-a.s-a.b}<small>4e à 7e</small></span><span class="med">${a.results.length-top7(a.results)}<small>participations</small></span></div></div>
-  <nav class="ladder" aria-label="Niveaux">${LV.map(l=>`<a href="#lv-${l.k}" class="${by[l.k].length?'':'zero'}"><b>${by[l.k].length}</b>${l.t}</a>`).join('')}</nav>
+  </div>
+  ${medTable(a)}
   ${LV.map(l=>{const rs=by[l.k].sort((x,y)=>C[y.c].date.localeCompare(C[x.c].date)||x.rk-y.rk);
    return `<section class="lvl" id="lv-${l.k}"><h3>${l.t} <small>${rs.length} résultat${rs.length>1?'s':''}</small></h3><p class="ex">${esc(l.ex)}</p>${rs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Place</th><th>Compétition</th><th>Catégorie</th><th>Date</th></tr></thead><tbody>${rs.map(r=>`<tr><td class="p">${pl(r)}</td><td class="cp">${esc(C[r.c].title)}${C[r.c].note?`<span class="note" >${esc(C[r.c].note)}</span>`:''}</td><td class="ct">${esc(r.cat)}</td><td class="d">${fd(C[r.c].date)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucun résultat à ce niveau.</p>'}</section>`}).join('')}`;
   if(location.hash!=='#'+id) history.replaceState(null,'','#'+id);
