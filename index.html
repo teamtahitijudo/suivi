@@ -509,26 +509,29 @@ function closeOv(){ov.hidden=true; ovb.innerHTML=''; document.body.style.overflo
 document.getElementById('ovx').addEventListener('click',closeOv);
 ov.addEventListener('click',e=>{if(e.target===ov) closeOv()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden) closeOv()});
-// courbe de progression d'un judoka : total de points de chaque saison
+// courbe de progression d'un judoka : rang au classement général mixte de chaque saison
 function progData(id){const m=sums(), j=JI[id], last=Math.max(...RL.seasons), ks=[...Object.keys(j.tot||{}),...Object.keys(m[id]||{})].map(Number), first=Math.min(...ks,last), out=[];
   for(let S=first; S<=last; S++){const cap=r2(capital(m,id,S)), tot=r2(totalOf(m,id,S));
     const gen=ageCat(j,S).k==='MIN'?'general-minimes':isEl(j,S)?'general-elite':null; let rk=null, n=null;
     if(gen&&tot>0){const V=RVIEWS[gen], rows=rank(V.pool,V.f,S), x=rows.find(r=>r.j.id===id); if(x){rk=x.rk; n=rows.length}}
-    out.push({S,cap,sai:r2(tot-cap)||0,tot,rk,n,gen})}
+    out.push({S,cap,sai:r2(tot-cap)||0,tot,rk,n,gen,cat:ageCat(j,S).l})}
   return out}
-function drawProg(svg,D){const W=svg.clientWidth||600, H=svg.clientHeight||280, pl=W<520?40:56, pr=W<520?26:46, pt=26, pb=34, max=Math.max(1,...D.map(d=>d.tot))*1.12;
-  const x=i=>pl+10+(D.length<2?(W-pl-pr)/2:i*(W-pl-pr-10)/(D.length-1)), y=v=>pt+(H-pt-pb)*(1-v/max);
-  const ticks=[0,.25,.5,.75,1].map(f=>Math.round(max/1.12*f));
-  let g=ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity=".12"/>${W<520?'':`<text x="${pl-8}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".6">${t}</text>`}`).join('');
-  g+=`<polyline fill="none" stroke="#d4001a" stroke-width="3" stroke-linejoin="round" points="${D.map((d,i)=>x(i)+','+y(d.tot)).join(' ')}"/>`;
-  g+=D.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.tot)}" r="5" fill="#d4001a" stroke="#fff" stroke-width="2"/><text x="${x(i)}" y="${y(d.tot)-11}" text-anchor="middle" font-size="12.5" font-weight="700" fill="currentColor">${fmtP(d.tot)}</text><text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">${W<520?String(d.S).slice(2)+'-'+String(d.S+1).slice(2):d.S+'-'+(d.S+1)}</text>`).join('');
+function drawProg(svg,D){const W=svg.clientWidth||600, H=svg.clientHeight||280, pl=W<520?40:56, pr=W<520?26:46, pt=26, pb=48;
+  const R=D.filter(d=>d.rk), top=Math.max(2,...R.map(d=>d.rk)), st=top<=10?2:top<=25?5:top<=60?10:top<=150?25:top<=300?50:100, max=Math.ceil(top*1.08/st)*st;
+  const x=i=>pl+10+(D.length<2?(W-pl-pr)/2:i*(W-pl-pr-10)/(D.length-1)), y=r=>pt+(H-pt-pb)*(r-1)/(max-1), ord=r=>r+(r===1?'er':'e');
+  const ticks=[1]; for(let t=st;t<=max;t+=st) ticks.push(t);
+  let g=ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity=".12"/>${W<520?'':`<text x="${pl-8}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".6">${ord(t)}</text>`}`).join('');
+  let seg=[], segs=[]; D.forEach((d,i)=>{if(d.rk) seg.push(x(i)+','+y(d.rk)); else {if(seg.length) segs.push(seg); seg=[]}}); if(seg.length) segs.push(seg);
+  g+=segs.map(p=>`<polyline fill="none" stroke="#d4001a" stroke-width="3" stroke-linejoin="round" points="${p.join(' ')}"/>`).join('');
+  g+=D.map((d,i)=>(d.rk?`<circle cx="${x(i)}" cy="${y(d.rk)}" r="5" fill="#d4001a" stroke="#fff" stroke-width="2"/><text x="${x(i)}" y="${y(d.rk)<pt+14?y(d.rk)+20:y(d.rk)-11}" text-anchor="middle" font-size="12.5" font-weight="700" fill="currentColor">${ord(d.rk)}</text>`:`<text x="${x(i)}" y="${H-pb-6}" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".5">–</text>`)
+    +`<text x="${x(i)}" y="${H-24}" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">${W<520?String(d.S).slice(2)+'-'+String(d.S+1).slice(2):d.S+'-'+(d.S+1)}</text><text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".5">${d.gen?(d.gen==='general-minimes'?'minimes':'élite')+(d.n?' · '+d.n:''):esc(String(d.cat||'').toLowerCase())}</text>`).join('');
   svg.innerHTML=g}
 function showProg(id){const j=JI[id]; if(!j) return; const D=progData(id);
   openOv(`${j.prenom} ${j.nom}`,`<p class="club" style="margin:0 0 4px">${esc(j.club||'')}${j.annee?' · né(e) en '+j.annee:''}${j.poids?' · '+esc(j.poids)+' kg':''}</p>
-  <p class="rnote" style="margin:0">Total des points de la ranking list à la fin de chaque saison (saison en cours : total à ce jour).</p>
-  <div class="pgfig"><svg role="img" aria-label="Courbe de progression des points par saison"></svg></div>
+  <p class="rnote" style="margin:0">Position au classement général mixte (garçons et filles) à la fin de chaque saison : général minimes pour les saisons en minimes, général élite ensuite (saison en cours : position à ce jour). Plus la courbe monte, meilleur est le rang. Le chiffre sous chaque saison indique le nombre de judokas classés.</p>
+  <div class="pgfig"><svg role="img" aria-label="Courbe de progression du rang au classement général par saison"></svg></div>
   <div class="scroll"><table class="pgt"><thead><tr><th>Saison</th><th>Capital de départ</th><th>Points de la saison</th><th>Total</th><th>Rang au général</th></tr></thead><tbody>
-  ${D.slice().reverse().map(d=>`<tr><td>${d.S}-${d.S+1}</td><td>${fmtP(d.cap)}</td><td>${fmtP(d.sai)}</td><td><b>${fmtP(d.tot)}</b></td><td>${d.rk?`${d.rk}<sup>${d.rk===1?'er':'e'}</sup> / ${d.n} (${d.gen==='general-minimes'?'minimes':'élite'})`:'–'}</td></tr>`).join('')}</tbody></table></div>`);
+  ${D.slice().reverse().map(d=>`<tr><td>${d.S}-${d.S+1}</td><td>${fmtP(d.cap)}</td><td>${fmtP(d.sai)}</td><td><b>${fmtP(d.tot)}</b></td><td>${d.rk?`${d.rk}<sup>${d.rk===1?'er':'e'}</sup> / ${d.n} (${d.gen==='general-minimes'?'minimes':'élite'})`:d.gen?'non classé':esc(d.cat||'–')}</td></tr>`).join('')}</tbody></table></div>`);
   const svg=ovb.querySelector('svg'); const go=()=>drawProg(svg,D); ovRO=new ResizeObserver(go); ovRO.observe(svg); go()}
 // édition d'un classement (mise en page A4 avec podium, puis PDF)
 function rankingDoc(){const S=rS, LOGO=document.querySelector('.logo img').src, today=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
