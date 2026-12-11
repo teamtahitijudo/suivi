@@ -276,6 +276,7 @@ const DATA=await (await fetch('donnees/palmares.json',{cache:'no-cache'})).json(
 const LV=[
  {k:'local_tournoi',t:'Tournois locaux',ex:'Coupe de Tahiti, Open Aito Vahine, poules de sélection'},
  {k:'local_chpt',t:'Championnat de Polynésie',ex:'Championnat de Polynésie par catégories de poids et Open'},
+ {k:'pre_chpt',t:'Championnats prénationaux',ex:'Championnats départementaux et régionaux en France (qualificatifs pour les championnats de France)'},
  {k:'fra',t:'Championnats de France',ex:'Coupe de France minimes, cadets 1re, 2e et 3e division, espoirs, seniors 2e et 3e division. Toutes les participations : place, tour de la défaite ou non classé.'},
  {k:'inter_tournoi',t:'Tournois internationaux et nationaux (hors IJF)',ex:'Challenge ATN, Auckland, Rainier Cup, Peak, Winter US, tournois nationaux labellisés FFJDA (Troyes…)'},
  {k:'ijf',t:'Tournois internationaux IJF',ex:'Oceania Open, European Cup, Continental Open, Grand Prix, Grand Slam, Masters'},
@@ -388,6 +389,7 @@ const SIG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAT4AAAB5CAYAAACgEk1QAAA
 const SECP=[{t:'Compétitions officielles de la Fédération Internationale de Judo',lv:['ijf','inter_chpt']},
  {t:'Opens internationaux et tournois nationaux labellisés FFJDA',lv:['inter_tournoi']},
  {t:'Championnats de France',lv:['fra']},
+ {t:'Championnats prénationaux (départementaux et régionaux)',lv:['pre_chpt']},
  {t:'Championnat de Polynésie',lv:['local_chpt']},
  {t:'Tournois locaux (Coupe de Tahiti, poules de sélection…)',lv:['local_tournoi']}];
 const splitNm=n=>{const t=n.split(' ');const up=t.filter(w=>w===w.toUpperCase()&&/[A-Z]/.test(w));const lo=t.filter(w=>!up.includes(w));return {sur:up.join(' '),first:lo.join(' ')}};

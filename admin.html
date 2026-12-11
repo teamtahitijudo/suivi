@@ -290,7 +290,7 @@ const rkOf=p=>{const m=String(p).trim().match(/^(\d+)\s*(e|er|re|ère|ème|eme)?
 const slug=s=>norm(s).replace(/ /g,'-').slice(0,40);
 
 /* ---------- PALMARÈS ---------- */
-const LV=[['local_tournoi','Tournois locaux'],['local_chpt','Championnat de Polynésie'],['fra','Championnats de France'],['inter_tournoi','Tournois internationaux et nationaux (hors IJF)'],['ijf','Tournois internationaux IJF'],['inter_chpt','Championnats internationaux']];
+const LV=[['local_tournoi','Tournois locaux'],['local_chpt','Championnat de Polynésie'],['pre_chpt','Championnats prénationaux'],['fra','Championnats de France'],['inter_tournoi','Tournois internationaux et nationaux (hors IJF)'],['ijf','Tournois internationaux IJF'],['inter_chpt','Championnats internationaux']];
 function fillLevels(){$('pL').innerHTML=LV.map(l=>`<option value="${l[0]}">${esc(l[1])}</option>`).join('');fillPC()}
 function fillPC(){const v=$('pC').value;$('pC').innerHTML='<option value="">Nouvelle compétition</option>'+Object.values(PAL.data.comps).sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<option value="${esc(c.id)}">${esc(c.date)} · ${esc(c.title)}</option>`).join('');if(v&&PAL.data.comps[v])$('pC').value=v}
 $('pC').onchange=()=>{const c=PAL.data.comps[$('pC').value];$('pT').value=c?c.title:'';$('pD').value=c?c.date:'';if(c)$('pL').value=c.level};
