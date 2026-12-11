@@ -172,7 +172,8 @@ table.rv tr.new td:first-child{box-shadow:inset 3px 0 0 #d4a400}
 .pills button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .seg{display:inline-flex;flex-wrap:wrap;gap:6px}
 .podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,18px);align-items:end;max-width:680px;margin:8px auto 24px}
-.pod{text-align:center}.pod .nm{font:600 clamp(15px,2vw,20px)/1.15 Outfit,sans-serif}.pod .cl{color:var(--mute);font-size:13px;margin:2px 0 8px}
+.pod{text-align:center;min-width:0}.pod .nm{font:600 clamp(15px,2vw,20px)/1.15 Outfit,sans-serif;overflow-wrap:anywhere}.pod .nm button.rsl{display:inline;text-align:center;font:inherit;max-width:100%}
+@media(max-width:600px){.pod .nm{font-size:clamp(11px,3.4vw,15px)}.pod .nm.lng{font-size:clamp(9.5px,2.75vw,13px);letter-spacing:-.01em}.pod .cl{font-size:11.5px}}.pod .cl{color:var(--mute);font-size:13px;margin:2px 0 8px}
 .pod .blk{border-radius:10px 10px 0 0;display:flex;flex-direction:column;align-items:center;padding-top:10px;font-family:Outfit,sans-serif;color:#fff}
 .pod .blk b{font-size:clamp(30px,4.5vw,46px);line-height:1}.pod .blk span{font-size:15px;font-weight:600}
 .p1 .blk{background:var(--gold);height:150px;color:#2b1e00}.p2 .blk{background:var(--silver);height:112px}.p3 .blk{background:var(--bronze);height:88px}
@@ -473,7 +474,7 @@ const athLink=j=>{const nm=j.nom+' '+j.prenom; const a=A.find(x=>norm(x.name)===
 const photoKey=j=>{const nm=j.nom+' '+j.prenom; const a=A.find(x=>norm(x.name)===norm(nm))||A.find(x=>norm(x.name)===norm(j.prenom+' '+j.nom)); return a?pk(a):norm(nm).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')};
 const iniJ=j=>((j.prenom||'')[0]||'')+((j.nom||'')[0]||'');
 const ava=j=>`<div class="ava"><img src="photos/${esc(photoKey(j))}.jpg" alt="" data-i="${esc(iniJ(j).toUpperCase())}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.dataset.i}))"></div>`;
-const podHTML=(pod,lk)=>`<div class="podium">${[1,0,2].map(i=>pod[i]?`<div class="pod p${i+1}">${ava(pod[i].j)}<div class="nm">${lk&&rS>=RES_FROM?`<button type="button" class="rsl" data-res="${esc(pod[i].j.id)}">${esc(pod[i].j.prenom+' '+pod[i].j.nom)}</button>`:esc(pod[i].j.prenom+' '+pod[i].j.nom)}</div><div class="cl">${esc(pod[i].j.club||'')}</div><div class="blk"><b>${pod[i].rk}</b><span>${fmtP(pod[i].pts)} pts</span></div></div>`:'<div></div>').join('')}</div>`;
+const podHTML=(pod,lk)=>`<div class="podium">${[1,0,2].map(i=>pod[i]?`<div class="pod p${i+1}">${ava(pod[i].j)}<div class="nm${Math.max(...(pod[i].j.prenom+' '+pod[i].j.nom).split(/\s+/).map(w=>w.length))>11?' lng':''}">${lk&&rS>=RES_FROM?`<button type="button" class="rsl" data-res="${esc(pod[i].j.id)}">${esc(pod[i].j.prenom+' '+pod[i].j.nom)}</button>`:esc(pod[i].j.prenom+' '+pod[i].j.nom)}</div><div class="cl">${esc(pod[i].j.club||'')}</div><div class="blk"><b>${pod[i].rk}</b><span>${fmtP(pod[i].pts)} pts</span></div></div>`:'<div></div>').join('')}</div>`;
 const pgBtn=j=>`<button type="button" class="pgb" data-prog="${esc(j.id)}">Progression</button>`;
 const poidsF=(j,S)=>j.sexe===pSexe&&(pGrp==='CAD'?ageCat(j,S).k==='CAD':['JUN','SEN','VET'].includes(ageCat(j,S).k));
 function poidsGroups(){const rows=rank('Elite',poidsF), cats=WR[pGrp][pSexe], by={};
