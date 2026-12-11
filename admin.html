@@ -47,6 +47,9 @@ td input,td select{min-height:36px;padding:5px 8px}
 ul.cl{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto;border-top:1px solid var(--line)}
 ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
 [hidden]{display:none!important}
+table.jr td{vertical-align:top}table.jr input:not([type=checkbox]),table.jr select{min-height:36px}
+tr.off td{opacity:.45;text-decoration:line-through}tr.off td:last-child{opacity:1;text-decoration:none}tr.nw td{background:#fff9e0}
+.evbox,.revbox{margin-top:16px;padding:14px 16px;border-radius:10px;border:2px solid var(--line)}.revbox{border-color:#d4001a}.revbox ul{margin:8px 0;padding-left:20px}.revbox li{margin:4px 0}
 </style>
 </head>
 <body>
@@ -129,6 +132,12 @@ ul.cl li{display:flex;justify-content:space-between;gap:10px;align-items:center;
 <section id="jSec" hidden>
   <div id="jBody"></div>
   <div id="jMsg"></div>
+</section>
+<section id="jRes" hidden>
+  <h2>Corriger ses résultats</h2>
+  <p class="note">Modifiez une place, une catégorie ou un poids, retirez ou ajoutez un résultat. Le bouton « Événement » corrige le nom, la date ou la rubrique d'une compétition. Rien n'est publié avant le récapitulatif et votre confirmation.</p>
+  <div id="jResBody"></div>
+  <div id="jrMsg"></div>
 </section>
 </div>
 
@@ -615,7 +624,7 @@ $('jQ').addEventListener('input',renderJList);
 $('jList').addEventListener('click',e=>{const b=e.target.closest('button[data-jo]');if(!b)return;openJ($('jList')._L[+b.dataset.jo])});
 function openJ(o){const sp=o.a?splitName(o.a.name):{nom:o.j.nom,prenom:o.j.prenom};
   JS={o,key:jPhoto(o),photo:null,del:false,f:{nom:o.a?sp.nom:o.j.nom,prenom:o.a?sp.prenom:o.j.prenom,club:(o.a&&o.a.club)||(o.j&&o.j.club)||'',sexe:o.j?o.j.sexe||'':'',annee:o.j?o.j.annee||'':'',poids:o.j?o.j.poids||'':''}};
-  $('jSec').hidden=false;msg('jMsg','');renderJ();$('jSec').scrollIntoView({behavior:'smooth',block:'start'})}
+  $('jSec').hidden=false;msg('jMsg','');renderJ();initJR();$('jSec').scrollIntoView({behavior:'smooth',block:'start'})}
 function renderJ(){const o=JS.o,f=JS.f,ini=((f.prenom||'')[0]||'')+((f.nom||'')[0]||'');
   const img=JS.photo?`<img src="${JS.photo}" alt="Nouvelle photo">`:JS.saved?`<img src="${JS.saved}" alt="">`:JS.del?esc(ini.toUpperCase()):`<img src="photos/${esc(JS.key)}.jpg?t=${Date.now()}" alt="" onerror="this.replaceWith(document.createTextNode('${esc(ini.toUpperCase())}'))">`;
   $('jBody').innerHTML=`<h2>${esc(jName(o))}</h2><p class="note">Présent dans : ${[o.a?'le palmarès ('+o.a.results.length+' résultats)':'',o.j?'la ranking list':''].filter(Boolean).join(' et ')}.</p>
@@ -638,7 +647,7 @@ async function fileSha(path){try{return (await gh('/contents/'+path+'?ref='+BRAN
 async function putB64(path,b64,message){const sha=await fileSha(path);await gh('/contents/'+path,{method:'PUT',body:JSON.stringify({message,content:b64,sha:sha||undefined,branch:BRANCH})})}
 async function delFile(path,message){const sha=await fileSha(path);if(sha)await gh('/contents/'+path,{method:'DELETE',body:JSON.stringify({message,sha,branch:BRANCH})});return !!sha}
 $('jBody').addEventListener('click',async e=>{if(!JS)return;const t=e.target;
-  if(t.id==='jClose'){JS=null;$('jSec').hidden=true;return}
+  if(t.id==='jClose'){JS=null;JR=null;$('jSec').hidden=true;$('jRes').hidden=true;return}
   if(t.id==='jDel'){JS.del=true;JS.photo=null;JS.saved=null;renderJ();return}
   if(t.id==='jUndo'){JS.del=false;JS.photo=null;renderJ();return}
   if(t.id!=='jSave')return;const f=JS.f,o=JS.o;
@@ -659,6 +668,108 @@ $('jBody').addEventListener('click',async e=>{if(!JS)return;const t=e.target;
     if(JS.photo)JS.saved=JS.photo;if(JS.del)JS.saved=null;JS.key=newKey;JS.photo=null;JS.del=false;renderJ();renderJList();fillManual();
     msg('jMsg','Fiche enregistrée.'+ph+' Le site sera à jour dans une à deux minutes.')}
   catch(err){msg('jMsg',err.status?errTxt(err):err.message,true)}t.disabled=false});
+/* ---------- JUDOKAS : correction des résultats et des événements ---------- */
+let JR=null;
+const fdt=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
+const okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&!isNaN(new Date(d+'T12:00:00'));
+const lvName=v=>(LV.find(l=>l[0]===v)||[v,v])[1];
+function initJR(){const o=JS.o;
+  JR={pal:o.a?o.a.results.map(r=>({c:r.c,cat:r.cat||'',rk:r.rk??'',lab:r.lab||'',_o:r,del:false})):[],
+    rk:o.j?RK.data.results.filter(r=>r.j===o.j.id).map(r=>({c:r.c,p:r.p,w:r.w||'',s:!!r.s,x:!!r.x,_o:r,del:false})):[],
+    pc:{},rc:{},ev:null,rev:null};
+  $('jRes').hidden=false;msg('jrMsg','');renderJR()}
+const pComp=id=>JR.pc[id]||PAL.data.comps[id]||{id,title:id,date:''};
+const rComp=id=>JR.rc[id]||RK.data.comps.find(c=>c.id===id)||{id,nom:id,date:''};
+function renderJR(){if(!JR||!JS)return;const o=JS.o;let h='';
+  const evBtn=(t,id)=>`<button class="sm" data-ev="${t}:${esc(id)}" title="Corriger le nom, la date ou le niveau de cet événement">Événement</button>`;
+  if(o.a){const L=JR.pal.map((r,i)=>({r,i})).sort((x,y)=>(pComp(y.r.c).date||'').localeCompare(pComp(x.r.c).date||''));
+    h+=`<h3>Résultats au palmarès</h3><div class="scroll"><table class="jr"><thead><tr><th>Compétition</th><th>Catégorie</th><th>Place</th><th>Mention (facultatif)</th><th>Retirer</th></tr></thead><tbody>
+    ${L.map(({r,i})=>{const c=pComp(r.c);return `<tr data-t="pal" data-i="${i}" class="${r.del?'off':''}${r._o?'':' nw'}"><td><b>${esc(c.title)}</b><br><span class="note">${fdt(c.date)}</span> ${evBtn('pal',r.c)}</td>
+      <td><input data-k="cat" value="${esc(r.cat)}" style="min-width:150px"></td><td><input data-k="rk" value="${esc(r.rk)}" inputmode="numeric" style="width:64px"></td>
+      <td><input data-k="lab" value="${esc(r.lab)}" placeholder="ex. 1/8e de finaliste" style="min-width:140px"></td><td><input type="checkbox" data-k="del" ${r.del?'checked':''} aria-label="Retirer ce résultat"></td></tr>`}).join('')||'<tr><td colspan="5" class="note">Aucun résultat.</td></tr>'}</tbody></table></div>
+    <div class="acts"><select id="jrPC" style="max-width:420px"><option value="">Ajouter un résultat à une compétition du palmarès…</option>${Object.values(PAL.data.comps).sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<option value="${esc(c.id)}">${esc(c.date)} · ${esc(c.title)}</option>`).join('')}</select><button class="sm" id="jrPA">Ajouter</button></div>`}
+  if(o.j){const L=JR.rk.map((r,i)=>({r,i})).sort((x,y)=>(rComp(y.r.c).date||'').localeCompare(rComp(x.r.c).date||''));
+    h+=`<h3 style="margin-top:22px">Résultats en ranking list</h3><div class="scroll"><table class="jr"><thead><tr><th>Compétition</th><th>Poids</th><th>Place</th><th>Seul</th><th>Sans étranger</th><th>Points</th><th>Retirer</th></tr></thead><tbody>
+    ${L.map(({r,i})=>{const c=rComp(r.c);return `<tr data-t="rk" data-i="${i}" class="${r.del?'off':''}${r._o?'':' nw'}"><td><b>${esc(c.nom)}</b><br><span class="note">${fdt(c.date)} · barème ${esc(c.b||'')}</span> ${evBtn('rk',r.c)}</td>
+      <td><input data-k="w" value="${esc(r.w)}" style="width:70px"></td><td><select data-k="p">${PL.slice().reverse().map(x=>`<option value="${x}" ${x===r.p?'selected':''}>${PLL[x]}</option>`).join('')}</select></td>
+      <td><input type="checkbox" data-k="s" ${r.s?'checked':''}></td><td><input type="checkbox" data-k="x" ${r.x?'checked':''}></td><td><b>${r.del?'–':ptsOf(r,c.b)}</b></td><td><input type="checkbox" data-k="del" ${r.del?'checked':''} aria-label="Retirer ce résultat"></td></tr>`}).join('')||'<tr><td colspan="7" class="note">Aucun résultat.</td></tr>'}</tbody></table></div>
+    <div class="acts"><select id="jrRC" style="max-width:420px"><option value="">Ajouter un résultat à une compétition de la ranking list…</option>${[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<option value="${esc(c.id)}">${esc(c.date)} · ${esc(c.nom)}</option>`).join('')}</select><button class="sm" id="jrRA">Ajouter</button></div>`}
+  if(JR.ev){const [t,id]=JR.ev;if(t==='pal'){const c=pComp(id),n=PAL.data.athletes.reduce((s,a)=>s+a.results.filter(r=>r.c===id).length,0);
+      h+=`<div class="evbox"><h3>Événement du palmarès</h3><p class="note">Ce changement s'applique aux ${n} résultats de cette compétition, pas seulement à ce judoka.</p>
+      <div class="row"><div><label for="evT">Nom</label><input id="evT" data-e="title" value="${esc(c.title)}"></div><div><label for="evD">Date</label><input id="evD" type="date" data-e="date" value="${esc(c.date)}"></div>
+      <div><label for="evL">Rubrique</label><select id="evL" data-e="level">${LV.map(([v,l])=>`<option value="${v}" ${v===c.level?'selected':''}>${esc(l)}</option>`).join('')}</select></div></div>
+      <div class="acts"><button class="sm" id="evOk">Garder ces changements</button><button class="sm" id="evNo">Annuler</button></div></div>`}
+    else{const c=rComp(id),n=RK.data.results.filter(r=>r.c===id).length;
+      h+=`<div class="evbox"><h3>Événement de la ranking list</h3><p class="note">Ce changement s'applique aux ${n} résultats de cette compétition, pas seulement à ce judoka. Changer la date ou le barème recalcule les points de tous.</p>
+      <div class="row"><div><label for="evT">Nom</label><input id="evT" data-e="nom" value="${esc(c.nom)}"></div><div><label for="evD">Date</label><input id="evD" type="date" data-e="date" value="${esc(c.date)}"></div>
+      <div><label for="evP">Lieu</label><input id="evP" data-e="lieu" value="${esc(c.lieu||'')}"></div>
+      <div><label for="evB">Barème</label><select id="evB" data-e="b">${RK.data.bareme.map(b=>`<option value="${esc(b[0])}" ${b[0]===c.b?'selected':''}>${esc(b[0])} · ${esc(b[3])}</option>`).join('')}</select></div></div>
+      <div class="acts"><button class="sm" id="evOk">Garder ces changements</button><button class="sm" id="evNo">Annuler</button></div></div>`}}
+  if(JR.rev){h+=`<div class="revbox"><h3>Êtes-vous sûr de vouloir valider ces modifications ?</h3><ul>${JR.rev.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    <p class="note">Elles seront visibles sur le site public dans une à deux minutes. L'ancienne version reste dans l'historique de GitHub.</p>
+    <div class="acts"><button class="pri" id="jrYes">Oui, je valide</button><button id="jrNo">Non, revenir aux corrections</button></div></div>`}
+  else h+=`<div class="acts"><button class="pri" id="jrChk">Vérifier les modifications</button><button id="jrReset">Tout annuler</button></div>`;
+  $('jResBody').innerHTML=h}
+function jrDiffs(){const o=JS.o,out=[],err=[],nm=jName(o);
+  for(const r of JR.pal){const c=pComp(r.c).title,rk=String(r.rk).trim();
+    if(!r.del){if(!r.cat.trim())err.push(`Palmarès · ${c} : la catégorie est vide.`);if(!/^\d+$/.test(rk)||+rk<1)err.push(`Palmarès · ${c} : la place doit être un nombre (1, 2, 3…).`)}
+    if(!r._o){if(!r.del)out.push(`Palmarès · ${c} : résultat ajouté (${r.cat}, place ${rk}${r.lab?', '+r.lab:''})`);continue}
+    if(r.del){out.push(`Palmarès · ${c} : résultat retiré (${r._o.cat}, place ${r._o.rk})`);continue}
+    const ch=[];if(r.cat.trim()!==(r._o.cat||''))ch.push(`catégorie « ${r._o.cat} » → « ${r.cat.trim()} »`);if(+rk!==+r._o.rk)ch.push(`place ${r._o.rk} → ${rk}`);if(r.lab.trim()!==(r._o.lab||''))ch.push(`mention « ${r._o.lab||'aucune'} » → « ${r.lab.trim()||'aucune'} »`);
+    if(ch.length)out.push(`Palmarès · ${c} : ${ch.join(', ')}`)}
+  for(const r of JR.rk){const C=rComp(r.c),c=C.nom,b0=(RK.data.comps.find(x=>x.id===r.c)||{}).b;
+    if(!r._o){if(!r.del)out.push(`Ranking list · ${c} : résultat ajouté (${PLL[r.p]}${r.w?', '+r.w+' kg':''}, ${ptsOf(r,C.b)} pts)`);continue}
+    if(r.del){out.push(`Ranking list · ${c} : résultat retiré (${PLL[r._o.p]}, ${ptsOf(r._o,b0)} pts)`);continue}
+    const ch=[];if(r.p!==r._o.p)ch.push(`${PLL[r._o.p]} → ${PLL[r.p]}`);if(r.w.trim()!==(r._o.w||''))ch.push(`poids ${r._o.w||'?'} → ${r.w.trim()||'?'}`);if(r.s!==!!r._o.s)ch.push(r.s?'coché « seul »':'décoché « seul »');if(r.x!==!!r._o.x)ch.push(r.x?'coché « sans étranger »':'décoché « sans étranger »');
+    if(ch.length){const a=ptsOf(r._o,b0),b=ptsOf(r,C.b);out.push(`Ranking list · ${c} : ${ch.join(', ')}${a!==b?` (${a} → ${b} pts)`:''}`)}}
+  for(const [id,e] of Object.entries(JR.pc)){const c0=PAL.data.comps[id];const ch=[];if(e.title!==c0.title)ch.push(`nom « ${c0.title} » → « ${e.title} »`);if(e.date!==c0.date)ch.push(`date ${fdt(c0.date)} → ${fdt(e.date)}`);if(e.level!==c0.level)ch.push(`rubrique ${lvName(c0.level)} → ${lvName(e.level)}`);
+    if(!e.title.trim())err.push('Un événement du palmarès doit avoir un nom.');if(!okDate(e.date))err.push(`« ${e.title} » : la date n'est pas valide.`);
+    if(ch.length)out.push(`Événement du palmarès « ${c0.title} » : ${ch.join(', ')} (pour tous les judokas de cette compétition)`)}
+  for(const [id,e] of Object.entries(JR.rc)){const c0=RK.data.comps.find(c=>c.id===id);const ch=[];if(e.nom!==c0.nom)ch.push(`nom « ${c0.nom} » → « ${e.nom} »`);if(e.date!==c0.date)ch.push(`date ${fdt(c0.date)} → ${fdt(e.date)}`);if((e.lieu||'')!==(c0.lieu||''))ch.push(`lieu « ${c0.lieu||''} » → « ${e.lieu||''} »`);if(e.b!==c0.b)ch.push(`barème ${c0.b} → ${e.b}`);
+    if(!e.nom.trim())err.push('Un événement de la ranking list doit avoir un nom.');if(!okDate(e.date))err.push(`« ${e.nom} » : la date n'est pas valide.`);
+    if(ch.length)out.push(`Événement de la ranking list « ${c0.nom} » : ${ch.join(', ')} (points recalculés pour tous les judokas de cette compétition)`)}
+  return {out,err}}
+$('jRes').addEventListener('input',e=>{if(!JR)return;const t=e.target,tr=t.closest('tr[data-t]');
+  if(tr&&t.dataset.k&&t.type!=='checkbox'&&t.tagName==='INPUT'){JR[tr.dataset.t][+tr.dataset.i][t.dataset.k]=t.value;return}
+  if(t.dataset.e&&JR.ev){const [ty,id]=JR.ev;const box=ty==='pal'?JR.evd:JR.evd;box[t.dataset.e]=t.value}});
+$('jRes').addEventListener('change',e=>{if(!JR)return;const t=e.target,tr=t.closest('tr[data-t]');
+  if(tr&&t.dataset.k){const r=JR[tr.dataset.t][+tr.dataset.i];r[t.dataset.k]=t.type==='checkbox'?t.checked:t.value;if(t.type==='checkbox'||t.tagName==='SELECT')renderJR();return}
+  if(t.dataset.e&&JR.ev)JR.evd[t.dataset.e]=t.value});
+$('jRes').addEventListener('click',async e=>{if(!JR)return;const t=e.target;
+  const ev=t.closest('button[data-ev]');if(ev){const i=ev.dataset.ev.indexOf(':'),ty=ev.dataset.ev.slice(0,i),id=ev.dataset.ev.slice(i+1);JR.ev=[ty,id];JR.evd=ty==='pal'?{...pComp(id)}:{...rComp(id)};JR.rev=null;renderJR();$('jResBody').querySelector('.evbox').scrollIntoView({behavior:'smooth',block:'center'});return}
+  if(t.id==='evOk'){const [ty,id]=JR.ev;(ty==='pal'?JR.pc:JR.rc)[id]=JR.evd;JR.ev=null;JR.evd=null;renderJR();msg('jrMsg','Changement de l\'événement gardé. Cliquez sur « Vérifier les modifications » pour le valider.');return}
+  if(t.id==='evNo'){JR.ev=null;JR.evd=null;renderJR();return}
+  if(t.id==='jrPA'){const id=$('jrPC').value;if(!id)return;JR.pal.push({c:id,cat:'',rk:'',lab:'',_o:null,del:false});renderJR();return}
+  if(t.id==='jrRA'){const id=$('jrRC').value;if(!id)return;if(JR.rk.some(r=>r.c===id&&!r.del)){msg('jrMsg','Ce judoka a déjà un résultat dans cette compétition : corrigez la ligne existante.',true);return}JR.rk.push({c:id,p:'1',w:(JS.o.j&&JS.o.j.poids)||'',s:false,x:false,_o:null,del:false});renderJR();return}
+  if(t.id==='jrReset'){initJR();return}
+  if(t.id==='jrNo'){JR.rev=null;renderJR();return}
+  if(t.id==='jrChk'){if(JR.ev){msg('jrMsg','Terminez d\'abord la correction de l\'événement (« Garder ces changements » ou « Annuler »).',true);return}
+    const {out,err}=jrDiffs();if(err.length){msg('jrMsg',err.join(' '),true);return}if(!out.length){msg('jrMsg','Aucune modification à valider.');return}
+    JR.rev=out;msg('jrMsg','');renderJR();$('jResBody').querySelector('.revbox').scrollIntoView({behavior:'smooth',block:'center'});return}
+  if(t.id!=='jrYes')return;t.disabled=true;msg('jrMsg','Enregistrement…');
+  try{const o=JS.o,lab=jName(o);let pDone=false,rDone=false;
+    const palCh=JR.pal.some(r=>!r._o?!r.del:r.del||r.cat.trim()!==(r._o.cat||'')||+r.rk!==+r._o.rk||r.lab.trim()!==(r._o.lab||''))||Object.keys(JR.pc).length;
+    const rkCh=JR.rk.some(r=>!r._o?!r.del:r.del||r.p!==r._o.p||r.w.trim()!==(r._o.w||'')||r.s!==!!r._o.s||r.x!==!!r._o.x)||Object.keys(JR.rc).length;
+    if(palCh){const cur=await getJSON('donnees/palmares.json');const d=cur.data;
+      for(const [id,e] of Object.entries(JR.pc)){const c=d.comps[id];if(c){c.title=e.title.trim();c.date=e.date;c.level=e.level}}
+      if(o.a){const a=d.athletes.find(x=>tkey(x.name)===tkey(o.a.name));if(!a)throw new Error('Ce judoka n\'est plus dans le palmarès en ligne : rechargez la page.');
+        const same=(x,y)=>x.c===y.c&&(x.cat||'')===(y.cat||'')&&+x.rk===+y.rk&&(x.lab||'')===(y.lab||'');
+        for(const r of JR.pal){if(!r._o){if(!r.del){const n={c:r.c,cat:r.cat.trim(),rk:+r.rk};if(r.lab.trim())n.lab=r.lab.trim();a.results.push(n)}continue}
+          const k=a.results.findIndex(x=>same(x,r._o));if(k<0)throw new Error('Un résultat du palmarès a changé entre-temps : rechargez la page.');
+          if(r.del){a.results.splice(k,1);continue}const n={c:r.c,cat:r.cat.trim(),rk:+r.rk};if(r.lab.trim())n.lab=r.lab.trim();a.results[k]=n}
+        a.results.sort((x,y)=>((d.comps[x.c]||{}).date||'').localeCompare((d.comps[y.c]||{}).date||''))}
+      PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : corrections depuis la fiche de '+lab);PAL.data=d;if(o.a)o.a=d.athletes.find(x=>tkey(x.name)===tkey(o.a.name))||o.a;pDone=true}
+    if(rkCh){const cur=await getJSON('donnees/ranking.json');const d=cur.data;
+      for(const [id,e] of Object.entries(JR.rc)){const c=d.comps.find(x=>x.id===id);if(c){c.nom=e.nom.trim();c.date=e.date;c.lieu=(e.lieu||'').trim();c.b=e.b}}
+      if(o.j){const same=(x,y)=>x.c===y.c&&x.j===y.j&&x.p===y.p&&(x.w||'')===(y.w||'');
+        for(const r of JR.rk){const n={c:r.c,j:o.j.id,p:r.p,w:normW(r.w)||r.w.trim()};if(r.s)n.s=true;if(r.x)n.x=true;
+          if(!r._o){if(!r.del)d.results.push(n);continue}
+          const k=d.results.findIndex(x=>same(x,r._o));if(k<0)throw new Error('Un résultat de la ranking list a changé entre-temps : rechargez la page.');
+          if(r.del)d.results.splice(k,1);else d.results[k]=n}}
+      d.maj=new Date().toISOString();RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : corrections depuis la fiche de '+lab);RK.data=d;if(o.j)o.j=d.judokas.find(x=>x.id===o.j.id)||o.j;rDone=true}
+    renderPList();renderRList();fillManual();initJR();renderJ();
+    msg('jrMsg',`Modifications enregistrées${pDone&&rDone?' dans le palmarès et la ranking list':pDone?' dans le palmarès':' dans la ranking list'}. Le site sera à jour dans une à deux minutes.`)}
+  catch(err){msg('jrMsg',err.status?errTxt(err):err.message,true);t.disabled=false}});
 function renderRList(){const L=[...RK.data.comps].sort((a,b)=>b.date.localeCompare(a.date));
   $('rList').innerHTML=L.map(c=>`<li><span><b>${esc(c.nom)}</b><br><span class="note">${esc(c.date)} · barème ${esc(c.b)} · ${RK.data.results.filter(r=>r.c===c.id).length} résultats</span></span><button class="sm" data-del="${esc(c.id)}">Supprimer</button></li>`).join('')||'<li class="note">Aucune compétition.</li>'}
 $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button[data-del]');if(!btn)return;
