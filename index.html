@@ -548,7 +548,7 @@ function showRes(id){const j=JI[id]; if(!j) return; const S=rS, m=sums();
   <p class="rnote" style="margin:0">Résultats de la saison ${S}-${S+1} pris en compte dans la ranking list.</p>
   <div class="rsum"><div>Capital de départ<b>${fmtP(cap)}</b></div><div>Points de la saison<b>${fmtP(sai)}</b></div><div>Total<b>${fmtP(tot)} pts</b></div></div>
   ${L.length?`<div class="scroll"><table class="pgt rst"><thead><tr><th>Compétition</th><th>Classement</th><th>Points</th></tr></thead><tbody>
-  ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b><small>${fd(x.c.date)}${x.c.lieu?' · '+esc(x.c.lieu):''}${x.r.w?' · '+esc(x.r.w)+' kg':''}<br>Barème ${x.b?esc(x.b[0])+' · '+esc(x.b[3]):esc(x.c.b||'')}</small></td><td>${esc(PLLR[x.r.p]||x.r.p)}${x.r.s?'<small>seul dans la catégorie</small>':''}${x.r.x?'<small>sans étranger</small>':''}</td><td><b>${fmtP(x.pts)}</b></td></tr>`).join('')}
+  ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b><small>${fd(x.c.date)}${x.c.lieu?' · '+esc(x.c.lieu):''}${x.r.w?' · '+esc(x.r.w)+(/^[-+]?\d/.test(x.r.w)?' kg':''):''}<br>Barème ${x.b?esc(x.b[0])+' · '+esc(x.b[3]):esc(x.c.b||'')}</small></td><td>${esc(PLLR[x.r.p]||x.r.p)}${x.r.s?'<small>seul dans la catégorie</small>':''}${x.r.x?'<small>sans étranger</small>':''}</td><td><b>${fmtP(x.pts)}</b></td></tr>`).join('')}
   <tr><td colspan="2"><b>Total de la saison</b></td><td style="text-align:right"><b>${fmtP(sai)}</b></td></tr></tbody></table></div>`:'<p><i>Aucun résultat pour cette saison pour le moment.</i></p>'}
   ${a?`<p style="margin:14px 0 0"><a class="ath" href="#${a.id}">Voir la fiche palmarès</a></p>`:''}`)}
 // édition d'un classement (mise en page A4 avec podium, puis PDF)
