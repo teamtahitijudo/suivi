@@ -99,6 +99,7 @@ main[hidden]{display:none}
 .cstats{display:flex;gap:10px;flex-wrap:wrap}
 a.ath{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line)}
 a.ath:hover{border-color:var(--sea)}
+.rcmp{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0 14px}.rcmp summary{cursor:pointer;padding:12px 0;list-style-position:outside}.rcmp summary span{display:block;font-size:13px;opacity:.7;margin-top:2px}.rcmp[open] summary{border-bottom:1px solid var(--line)}.rcmp table{margin:8px 0 12px}.rcmp td:nth-child(2),.rcmp td:nth-child(3),.rcmp td:nth-child(4),.rcmp th:nth-child(2),.rcmp th:nth-child(3),.rcmp th:nth-child(4){text-align:left}
 button.rsl{font:inherit;color:var(--ink);font-weight:600;background:none;border:0;border-bottom:1px dashed var(--sea);padding:0;cursor:pointer;text-align:left}button.rsl:hover{color:var(--sea)}
 .rst td:nth-child(2),.rst th:nth-child(2){text-align:left}.rst small{display:block;font-size:12.5px;opacity:.7;margin-top:2px;font-weight:400}.rst td{vertical-align:top}
 .rsum{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rsum div{border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px}.rsum b{display:block;font-size:18px}
@@ -483,7 +484,7 @@ function renderRanking(){
   const S=rS;
   let h=`<div class="who" style="border:0;padding:0;margin-bottom:10px"><div><h2>Ranking list polynésienne</h2><div class="club">Classement par points de la Fédération Polynésienne de Judo${RL.maj?' · mis à jour le '+esc(fd(String(RL.maj).slice(0,10))):''}</div></div></div>
   <div class="rkbar"><label for="rsea" style="font-size:14px">Saison</label><select id="rsea">${RL.seasons.map(y=>`<option value="${y}" ${y===S?'selected':''}>${y}-${y+1}</option>`).join('')}</select>
-  ${rV!=='poids'?`<input id="rq" type="search" placeholder="Rechercher un nom" value="${esc(rq)}" aria-label="Rechercher dans le classement" style="flex:1;min-width:180px">`:''}<button type="button" class="rbtn" id="rpdf">Éditer le classement</button><button type="button" class="rbtn" id="rbar">Barèmes</button></div>
+  ${rV!=='poids'?`<input id="rq" type="search" placeholder="Rechercher un nom" value="${esc(rq)}" aria-label="Rechercher dans le classement" style="flex:1;min-width:180px">`:''}<button type="button" class="rbtn" id="rpdf">Éditer le classement</button><button type="button" class="rbtn" id="rlist">Résultats enregistrés</button><button type="button" class="rbtn" id="rbar">Barèmes</button></div>
   <div class="pills" id="rpills">${Object.entries(RVIEWS).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${k===rV}">${v.t}</button>`).join('')}</div>`;
   if(rV==='poids'){
     h+=`<div class="rkbar"><div class="seg" id="rps"><button type="button" data-v="M" aria-pressed="${pSexe==='M'}">Hommes</button><button type="button" data-v="F" aria-pressed="${pSexe==='F'}">Femmes</button></div>
@@ -562,6 +563,13 @@ function rankingDoc(){const S=rS, LOGO=document.querySelector('.logo img').src, 
   return {title, html:`<div class="ah"><img src="${LOGO}" alt=""><h4><b>F</b>édération <b>P</b>olynésienne de <b>J</b>udo</h4><img src="${LOGO}" alt=""></div><div class="rule"></div>
   <p class="place">Pirae, le ${esc(today)}</p><div class="rt">Ranking List PYF Judo · ${esc(title)}</div><p class="rs">${esc(sub)}</p>${body}
   <div class="foot">FPJ – Dojo Fédéral de la Fautaua, BP 52972, 98716 Pirae, Tahiti, Polynésie Française</div>`}}
+// liste des compétitions enregistrées pour la saison affichée, avec le détail des résultats
+function showComps(){const S=rS, L=RL.comps.filter(c=>seasonOf(c.date)===S).sort((a,b)=>a.date.localeCompare(b.date)||a.nom.localeCompare(b.nom));
+  const fd=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const body=L.map(c=>{const b=BI[c.b], R=RL.results.filter(r=>r.c===c.id&&JI[r.j]).map(r=>({r,j:JI[r.j],pts:rpts(r)})).sort((x,y)=>PLR.indexOf(y.r.p)-PLR.indexOf(x.r.p)||y.pts-x.pts||x.j.nom.localeCompare(y.j.nom));
+    return `<details class="rcmp"><summary><b>${esc(c.nom)}</b><span>${fd(c.date)}${c.lieu?' · '+esc(c.lieu):''} · barème ${esc(c.b)}${b?' ('+esc(b[3])+')':''} · ${R.length} résultat${R.length>1?'s':''}</span></summary>
+    <div class="scroll"><table class="pgt"><thead><tr><th>Judoka</th><th>Club</th><th>Catégorie</th><th>Classement</th><th>Points</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.j.nom+' '+x.j.prenom)}</td><td>${esc(x.j.club||'')}</td><td>${esc(x.r.w||'')}${/^[-+]?\d/.test(x.r.w||'')?' kg':''}</td><td>${esc(PLLR[x.r.p]||x.r.p)}</td><td><b>${fmtP(x.pts)}</b></td></tr>`).join('')}</tbody></table></div></details>`}).join('');
+  openOv(`Résultats enregistrés · saison ${S}-${S+1}`,`<p class="rnote" style="margin:0 0 10px">${L.length?`${L.length} compétition${L.length>1?'s':''} prise${L.length>1?'s':''} en compte dans le classement de la saison ${S}-${S+1}. Cliquez sur une compétition pour voir les résultats et les points.`:`Aucune compétition enregistrée pour la saison ${S}-${S+1}. Le classement de cette saison vient du tableau de la fédération.`}</p>${body}`)}
 function showBareme(){const B=RL.bareme||[], C=[7,6,5,4,3,2,1,0], L=['1er','2e','3e','5e','7e','9e','NC 1 v.','NC 0 v.'];
   const tb=g=>{const R=B.filter(b=>b[1]===g); return R.length?`<h3 style="margin:18px 0 6px">Barème ${g==='Minimes'?'Minimes':'Elite (cadets, juniors, séniors)'}</h3><div class="scroll"><table class="pgt"><thead><tr><th>Compétition</th>${L.map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${R.map(b=>`<tr><td style="text-align:left;min-width:220px"><b>${esc(b[3])}</b> <span class="rnote">${esc(b[0])} · ${esc(b[2])}</span>${b[4]?`<small style="display:block;color:var(--mute);font-size:13px">${esc(b[4])}</small>`:''}</td>${C.map(c=>`<td>${fmtP(b[5][c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''};
   openOv('Barèmes de la ranking list',`<p class="rnote" style="margin:0">Points gagnés selon la place obtenue et le niveau de la compétition. NC 1 v. : non classé avec une victoire ; NC 0 v. : non classé sans victoire. Seul dans sa catégorie : points de la 2e place. Aucun étranger dans la catégorie : les points d'une place de moins.</p>${tb('Minimes')}${tb('Elite')}`)}
@@ -579,7 +587,7 @@ ovb.addEventListener('click',async e=>{const b=e.target.closest('#dpdf'); if(!b)
     b.textContent='PDF téléchargé'}
   catch(err){b.textContent=err&&err.message==='load'?'Connexion nécessaire pour le PDF':'Le PDF n\'a pas pu être créé'}
   holder.remove(); setTimeout(()=>{b.textContent=old;b.disabled=false},2500)});
-rsheet.addEventListener('click',e=>{const pg=e.target.closest('button[data-prog]'); if(pg){showProg(pg.dataset.prog); return} const rb=e.target.closest('button[data-res]'); if(rb){showRes(rb.dataset.res); return} if(e.target.closest('#rpdf')){showDoc(); return} if(e.target.closest('#rbar')){showBareme(); return} const b=e.target.closest('#rpills button'); if(b){rV=b.dataset.v; renderRanking(); return}
+rsheet.addEventListener('click',e=>{const pg=e.target.closest('button[data-prog]'); if(pg){showProg(pg.dataset.prog); return} const rb=e.target.closest('button[data-res]'); if(rb){showRes(rb.dataset.res); return} if(e.target.closest('#rpdf')){showDoc(); return} if(e.target.closest('#rbar')){showBareme(); return} if(e.target.closest('#rlist')){showComps(); return} const b=e.target.closest('#rpills button'); if(b){rV=b.dataset.v; renderRanking(); return}
   const s=e.target.closest('#rps button'); if(s){pSexe=s.dataset.v; renderRanking(); return}
   const g=e.target.closest('#rpg button'); if(g){pGrp=g.dataset.v; renderRanking(); return}
   const a=e.target.closest('a.ath'); if(a){e.preventDefault(); tab('J'); show(a.getAttribute('href').slice(1),false); scrollTo({top:0,behavior:'smooth'})}});
