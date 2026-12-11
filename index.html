@@ -99,6 +99,9 @@ main[hidden]{display:none}
 .cstats{display:flex;gap:10px;flex-wrap:wrap}
 a.ath{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line)}
 a.ath:hover{border-color:var(--sea)}
+button.rsl{font:inherit;color:var(--ink);font-weight:600;background:none;border:0;border-bottom:1px dashed var(--sea);padding:0;cursor:pointer;text-align:left}button.rsl:hover{color:var(--sea)}
+.rst td:nth-child(2),.rst th:nth-child(2){text-align:left}.rst small{display:block;font-size:12.5px;opacity:.7;margin-top:2px;font-weight:400}.rst td{vertical-align:top}
+.rsum{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.rsum div{border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px}.rsum b{display:block;font-size:18px}
 td.cl{color:var(--mute);font-size:14px}
 
 .btn{font:600 15px Inter,sans-serif;color:#fff;background:#d4001a;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
@@ -462,11 +465,12 @@ function rank(pool,f,S0){const S=S0??rS, acc={}, m=sums();
   const rows=Object.values(acc).sort((a,b)=>b.pts-a.pts||b.best-a.best||a.j.nom.localeCompare(b.j.nom));
   rows.forEach((x,i)=>x.rk=i&&rows[i-1].pts===x.pts?rows[i-1].rk:i+1); return rows}
 const fmtP=n=>Number.isInteger(n)?String(n):n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+const RES_FROM=2026; const rName=j=>rS>=RES_FROM?`<button type="button" class="rsl" data-res="${esc(j.id)}">${esc(j.nom+' '+j.prenom)}</button>`:athLink(j);
 const athLink=j=>{const nm=j.nom+' '+j.prenom; const a=A.find(x=>norm(x.name)===norm(nm))||A.find(x=>norm(x.name)===norm(j.prenom+' '+j.nom)); return a?`<a class="ath" href="#${a.id}">${esc(nm)}</a>`:esc(nm)};
 const photoKey=j=>{const nm=j.nom+' '+j.prenom; const a=A.find(x=>norm(x.name)===norm(nm))||A.find(x=>norm(x.name)===norm(j.prenom+' '+j.nom)); return a?pk(a):norm(nm).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')};
 const iniJ=j=>((j.prenom||'')[0]||'')+((j.nom||'')[0]||'');
 const ava=j=>`<div class="ava"><img src="photos/${esc(photoKey(j))}.jpg" alt="" data-i="${esc(iniJ(j).toUpperCase())}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.dataset.i}))"></div>`;
-const podHTML=pod=>`<div class="podium">${[1,0,2].map(i=>pod[i]?`<div class="pod p${i+1}">${ava(pod[i].j)}<div class="nm">${esc(pod[i].j.prenom+' '+pod[i].j.nom)}</div><div class="cl">${esc(pod[i].j.club||'')}</div><div class="blk"><b>${pod[i].rk}</b><span>${fmtP(pod[i].pts)} pts</span></div></div>`:'<div></div>').join('')}</div>`;
+const podHTML=(pod,lk)=>`<div class="podium">${[1,0,2].map(i=>pod[i]?`<div class="pod p${i+1}">${ava(pod[i].j)}<div class="nm">${lk&&rS>=RES_FROM?`<button type="button" class="rsl" data-res="${esc(pod[i].j.id)}">${esc(pod[i].j.prenom+' '+pod[i].j.nom)}</button>`:esc(pod[i].j.prenom+' '+pod[i].j.nom)}</div><div class="cl">${esc(pod[i].j.club||'')}</div><div class="blk"><b>${pod[i].rk}</b><span>${fmtP(pod[i].pts)} pts</span></div></div>`:'<div></div>').join('')}</div>`;
 const pgBtn=j=>`<button type="button" class="pgb" data-prog="${esc(j.id)}">Progression</button>`;
 const poidsF=(j,S)=>j.sexe===pSexe&&(pGrp==='CAD'?ageCat(j,S).k==='CAD':['JUN','SEN','VET'].includes(ageCat(j,S).k));
 function poidsGroups(){const rows=rank('Elite',poidsF), cats=WR[pGrp][pSexe], by={};
@@ -485,7 +489,7 @@ function renderRanking(){
     h+=`<div class="rkbar"><div class="seg" id="rps"><button type="button" data-v="M" aria-pressed="${pSexe==='M'}">Hommes</button><button type="button" data-v="F" aria-pressed="${pSexe==='F'}">Femmes</button></div>
     <div class="seg" id="rpg"><button type="button" data-v="CAD" aria-pressed="${pGrp==='CAD'}">Cadets</button><button type="button" data-v="SEN" aria-pressed="${pGrp==='SEN'}">Juniors, séniors, vétérans</button></div></div>
     <div class="wgrid">${poidsGroups().map(({k,l})=>{
-      return `<div class="wcard"><h3>${esc(k)} kg<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.rk}</span><span class="x">${athLink(x.j)}<br>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
+      return `<div class="wcard"><h3>${esc(k)} kg<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.rk}</span><span class="x">${rName(x.j)}<br>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
   } else {
     const {V,rows,total}=viewRows();
     const t=norm(rq.trim()); const shown=t?rows.filter(x=>norm(x.j.nom+' '+x.j.prenom+' '+(x.j.club||'')).includes(t)):rows;
@@ -493,9 +497,9 @@ function renderRanking(){
     h+=`<p class="club" style="margin:0 0 6px">${esc(V.d(S))} · ${total} classé${total>1?'s':''} · barème ${esc(V.pool)}</p>`;
     if(!rows.length) h+=`<div class="empty2">Aucun résultat pour ce classement sur la saison ${S}-${S+1}.</div>`;
     else{
-      if(!t) h+=podHTML(pod);
+      if(!t) h+=podHTML(pod,true);
       h+=`<div class="scroll"><table class="rk"><thead><tr><th>Rang</th><th>Judoka</th>${sx?'<th class="hm">Genre</th>':''}<th class="hm">Catégorie</th><th class="hm n">Poids</th><th class="hm n">Compét.</th><th class="hm">Meilleur résultat</th><th class="hm n">Capital</th><th class="hm n">Saison</th><th class="n">Points</th></tr></thead><tbody>
-      ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${athLink(x.j)}</b><small>${esc(x.j.club||'')}</small>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${esc(x.j.poids||'')} kg</td><td class="hm n">${x.hist&&!x.n?'–':x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
+      ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${rName(x.j)}</b><small>${esc(x.j.club||'')}</small>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${esc(x.j.poids||'')} kg</td><td class="hm n">${x.hist&&!x.n?'–':x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
     }
   }
   h+=`<p class="rnote">Points = capital de départ (moitié du total de la saison précédente) + points marqués sur la saison, d'après le barème de la Fédération. La saison va du 1er août au 31 juillet. Pour les saisons passées, le total vient des tableaux de la Fédération.</p>`;
@@ -507,6 +511,7 @@ const ov=document.getElementById('ov'), ovt=document.getElementById('ovt'), ovb=
 function openOv(title,html){ovt.textContent=title; ovb.innerHTML=html; ov.hidden=false; document.body.style.overflow='hidden'; ovBack=document.activeElement; document.getElementById('ovx').focus()}
 function closeOv(){ov.hidden=true; ovb.innerHTML=''; document.body.style.overflow=''; if(ovRO){ovRO.disconnect(); ovRO=null} if(ovBack&&ovBack.focus) ovBack.focus()}
 document.getElementById('ovx').addEventListener('click',closeOv);
+ovb.addEventListener('click',e=>{const a=e.target.closest('a.ath'); if(a){e.preventDefault(); const id=a.getAttribute('href').slice(1); ovBack=null; closeOv(); tab('J'); show(id,false); scrollTo({top:0,behavior:'smooth'})}});
 ov.addEventListener('click',e=>{if(e.target===ov) closeOv()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden) closeOv()});
 // courbe de progression d'un judoka : rang au classement général mixte de chaque saison
@@ -533,6 +538,19 @@ function showProg(id){const j=JI[id]; if(!j) return; const D=progData(id);
   <div class="scroll"><table class="pgt"><thead><tr><th>Saison</th><th>Capital de départ</th><th>Points de la saison</th><th>Total</th><th>Rang au général</th></tr></thead><tbody>
   ${D.slice().reverse().map(d=>`<tr><td>${d.S}-${d.S+1}</td><td>${fmtP(d.cap)}</td><td>${fmtP(d.sai)}</td><td><b>${fmtP(d.tot)}</b></td><td>${d.rk?`${d.rk}<sup>${d.rk===1?'er':'e'}</sup> / ${d.n} (${d.gen==='general-minimes'?'minimes':'élite'})`:d.gen?'non classé':esc(d.cat||'–')}</td></tr>`).join('')}</tbody></table></div>`);
   const svg=ovb.querySelector('svg'); const go=()=>drawProg(svg,D); ovRO=new ResizeObserver(go); ovRO.observe(svg); go()}
+// résultats de la saison affichée d'un judoka, avec les points de chaque résultat
+function showRes(id){const j=JI[id]; if(!j) return; const S=rS, m=sums();
+  const L=RL.results.filter(r=>r.j===id&&CI[r.c]&&seasonOf(CI[r.c].date)===S).map(r=>({r,c:CI[r.c],b:BI[CI[r.c].b],pts:rpts(r)})).sort((a,b)=>a.c.date.localeCompare(b.c.date));
+  const cap=r2(capital(m,id,S)), sai=r2(L.reduce((t,x)=>t+x.pts,0)), tot=r2(totalOf(m,id,S));
+  const nm=j.nom+' '+j.prenom, a=A.find(x=>norm(x.name)===norm(nm))||A.find(x=>norm(x.name)===norm(j.prenom+' '+j.nom));
+  const fd=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+  openOv(`${j.prenom} ${j.nom}`,`<p class="club" style="margin:0 0 4px">${esc(j.club||'')} · ${ageCat(j,S).l}${j.annee?' · né(e) en '+j.annee:''}${j.poids?' · '+esc(j.poids)+' kg':''}</p>
+  <p class="rnote" style="margin:0">Résultats de la saison ${S}-${S+1} pris en compte dans la ranking list.</p>
+  <div class="rsum"><div>Capital de départ<b>${fmtP(cap)}</b></div><div>Points de la saison<b>${fmtP(sai)}</b></div><div>Total<b>${fmtP(tot)} pts</b></div></div>
+  ${L.length?`<div class="scroll"><table class="pgt rst"><thead><tr><th>Compétition</th><th>Classement</th><th>Points</th></tr></thead><tbody>
+  ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b><small>${fd(x.c.date)}${x.c.lieu?' · '+esc(x.c.lieu):''}${x.r.w?' · '+esc(x.r.w)+' kg':''}<br>Barème ${x.b?esc(x.b[0])+' · '+esc(x.b[3]):esc(x.c.b||'')}</small></td><td>${esc(PLLR[x.r.p]||x.r.p)}${x.r.s?'<small>seul dans la catégorie</small>':''}${x.r.x?'<small>sans étranger</small>':''}</td><td><b>${fmtP(x.pts)}</b></td></tr>`).join('')}
+  <tr><td colspan="2"><b>Total de la saison</b></td><td style="text-align:right"><b>${fmtP(sai)}</b></td></tr></tbody></table></div>`:'<p><i>Aucun résultat pour cette saison pour le moment.</i></p>'}
+  ${a?`<p style="margin:14px 0 0"><a class="ath" href="#${a.id}">Voir la fiche palmarès</a></p>`:''}`)}
 // édition d'un classement (mise en page A4 avec podium, puis PDF)
 function rankingDoc(){const S=rS, LOGO=document.querySelector('.logo img').src, today=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
   const tbl=(rows,sx)=>`<table><thead><tr><th>Rang</th><th>Judoka</th><th>Club</th>${sx?'<th>Genre</th>':''}<th>Catégorie</th><th class="n">Poids</th><th class="n">Capital</th><th class="n">Saison</th><th class="n">Points</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${x.rk}</b></td><td>${esc(x.j.nom+' '+x.j.prenom)}</td><td>${esc(x.j.club||'')}</td>${sx?`<td>${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td>${ageCat(x.j,S).l}</td><td class="n">${esc(x.j.poids||'')} kg</td><td class="n">${fmtP(x.cap)}</td><td class="n">${fmtP(x.sai)}</td><td class="n"><b>${fmtP(x.pts)}</b></td></tr>`).join('')}</tbody></table>`;
@@ -561,7 +579,7 @@ ovb.addEventListener('click',async e=>{const b=e.target.closest('#dpdf'); if(!b)
     b.textContent='PDF téléchargé'}
   catch(err){b.textContent=err&&err.message==='load'?'Connexion nécessaire pour le PDF':'Le PDF n\'a pas pu être créé'}
   holder.remove(); setTimeout(()=>{b.textContent=old;b.disabled=false},2500)});
-rsheet.addEventListener('click',e=>{const pg=e.target.closest('button[data-prog]'); if(pg){showProg(pg.dataset.prog); return} if(e.target.closest('#rpdf')){showDoc(); return} if(e.target.closest('#rbar')){showBareme(); return} const b=e.target.closest('#rpills button'); if(b){rV=b.dataset.v; renderRanking(); return}
+rsheet.addEventListener('click',e=>{const pg=e.target.closest('button[data-prog]'); if(pg){showProg(pg.dataset.prog); return} const rb=e.target.closest('button[data-res]'); if(rb){showRes(rb.dataset.res); return} if(e.target.closest('#rpdf')){showDoc(); return} if(e.target.closest('#rbar')){showBareme(); return} const b=e.target.closest('#rpills button'); if(b){rV=b.dataset.v; renderRanking(); return}
   const s=e.target.closest('#rps button'); if(s){pSexe=s.dataset.v; renderRanking(); return}
   const g=e.target.closest('#rpg button'); if(g){pGrp=g.dataset.v; renderRanking(); return}
   const a=e.target.closest('a.ath'); if(a){e.preventDefault(); tab('J'); show(a.getAttribute('href').slice(1),false); scrollTo({top:0,behavior:'smooth'})}});
