@@ -436,6 +436,9 @@ const WR={MIN:{M:['-34','-38','-42','-46','-50','-55','-60','-66','-73','+73'],F
 // range un poids dans la catégorie du tableau : plus léger que la première, il va dans la première ; plus lourd que la dernière « - », il va dans la « + »
 function wCat(w,cats){const m=String(w||'').match(/^([-+])(\d+)/); if(!m) return null; const n=+m[2], minus=cats.filter(c=>c[0]==='-'), plus=cats.find(c=>c[0]==='+');
   if(m[1]==='+') return plus||null; const c=minus.find(c=>+c.slice(1)>=n); return c||plus||null}
+// catégorie officielle de rattachement (Ranking list) : le poids de la fiche rangé dans les catégories officielles de la catégorie d'âge de la saison
+const wGrp=(j,S)=>{const k=ageCat(j,S).k; return k==='CAD'?'CAD':['JUN','SEN','VET'].includes(k)?'SEN':'MIN'};
+const offW=(j,S)=>{const c=WR[wGrp(j,S)][j.sexe]; return (c&&wCat(j.poids,c))||j.poids||''};
 const seasonOf=iso=>{const [y,m]=iso.split('-').map(Number);return m>=8?y:y-1};
 const yearOf=j=>Number(j.annee||String(j.naissance||'').slice(0,4))||0;
 function ageCat(j,S){const y=yearOf(j); if(!y) return {k:'?',l:'?'}; const a=S+1-y;
@@ -478,7 +481,7 @@ const podHTML=(pod,lk)=>`<div class="podium">${[1,0,2].map(i=>pod[i]?`<div class
 const pgBtn=j=>`<button type="button" class="pgb" data-prog="${esc(j.id)}">Progression</button>`;
 const poidsF=(j,S)=>j.sexe===pSexe&&(pGrp==='CAD'?ageCat(j,S).k==='CAD':['JUN','SEN','VET'].includes(ageCat(j,S).k));
 function poidsGroups(){const rows=rank('Elite',poidsF), cats=WR[pGrp][pSexe], by={};
-  for(const x of rows){const k=wCat(x.j.poids,cats); if(k) (by[k]=by[k]||[]).push(x)}
+  for(const x of rows){const k=wCat(offW(x.j,rS),cats); if(k) (by[k]=by[k]||[]).push(x)}
   return cats.map(k=>{const l=(by[k]||[]).map(x=>({...x})); l.forEach((x,i)=>x.rk=i&&l[i-1].pts===x.pts?l[i-1].rk:i+1); return {k,l}})}
 const poidsTitle=()=>`Par poids · ${pSexe==='M'?'Hommes':'Femmes'} · ${pGrp==='CAD'?(pSexe==='M'?'Cadets':'Cadettes'):'Juniors, séniors, vétérans'}`;
 function viewRows(){const V=RVIEWS[rV]; let rows=rank(V.pool,V.f); const total=rows.length; if(V.top) rows=rows.filter(x=>x.rk<=V.top); return {V,rows,total}}
@@ -503,7 +506,7 @@ function renderRanking(){
     else{
       if(!t) h+=podHTML(pod,true);
       h+=`<div class="scroll"><table class="rk"><thead><tr><th>Rang</th><th>Judoka</th>${sx?'<th class="hm">Genre</th>':''}<th class="hm">Catégorie</th><th class="hm n">Poids</th><th class="hm n">Compét.</th><th class="hm">Meilleur résultat</th><th class="hm n">Capital</th><th class="hm n">Saison</th><th class="n">Points</th></tr></thead><tbody>
-      ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${rName(x.j)}</b><small>${esc(x.j.club||'')}</small>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${esc(x.j.poids||'')} kg</td><td class="hm n">${x.hist&&!x.n?'–':x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
+      ${shown.map(x=>`<tr><td class="r">${x.rk}</td><td><b>${rName(x.j)}</b><small>${esc(x.j.club||'')}</small>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</td>${sx?`<td class="hm">${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td class="hm">${ageCat(x.j,S).l}</td><td class="hm n">${offW(x.j,S)?esc(offW(x.j,S))+' kg':'–'}</td><td class="hm n">${x.hist&&!x.n?'–':x.n}</td><td class="hm">${x.best>=0?PLLR[PLR[x.best]]:''}</td><td class="hm n">${fmtP(x.cap)}</td><td class="hm n">${fmtP(x.sai)}</td><td class="n pt">${fmtP(x.pts)}</td></tr>`).join('')||'<tr><td colspan="10">Aucun nom ne correspond.</td></tr>'}</tbody></table></div>`;
     }
   }
   h+=`<p class="rnote">Points = capital de départ (moitié du total de la saison précédente) + points marqués sur la saison, d'après le barème de la Fédération. La saison va du 1er août au 31 juillet. Pour les saisons passées, le total vient des tableaux de la Fédération.</p>`;
@@ -536,7 +539,7 @@ function drawProg(svg,D){const W=svg.clientWidth||600, H=svg.clientHeight||280, 
     +`<text x="${x(i)}" y="${H-24}" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">${W<520?String(d.S).slice(2)+'-'+String(d.S+1).slice(2):d.S+'-'+(d.S+1)}</text><text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".5">${d.gen?(d.gen==='general-minimes'?'minimes':'élite')+(d.n?' · '+d.n:''):esc(String(d.cat||'').toLowerCase())}</text>`).join('');
   svg.innerHTML=g}
 function showProg(id){const j=JI[id]; if(!j) return; const D=progData(id);
-  openOv(`${j.prenom} ${j.nom}`,`<p class="club" style="margin:0 0 4px">${esc(j.club||'')}${j.annee?' · né(e) en '+j.annee:''}${j.poids?' · '+esc(j.poids)+' kg':''}</p>
+  openOv(`${j.prenom} ${j.nom}`,`<p class="club" style="margin:0 0 4px">${esc(j.club||'')}${j.annee?' · né(e) en '+j.annee:''}${offW(j,rS)?' · '+esc(offW(j,rS))+' kg':''}</p>
   <p class="rnote" style="margin:0">Position au classement général mixte (garçons et filles) à la fin de chaque saison : général minimes pour les saisons en minimes, général élite ensuite (saison en cours : position à ce jour). Plus la courbe monte, meilleur est le rang. Le chiffre sous chaque saison indique le nombre de judokas classés.</p>
   <div class="pgfig"><svg role="img" aria-label="Courbe de progression du rang au classement général par saison"></svg></div>
   <div class="scroll"><table class="pgt"><thead><tr><th>Saison</th><th>Capital de départ</th><th>Points de la saison</th><th>Total</th><th>Rang au général</th></tr></thead><tbody>
@@ -548,7 +551,7 @@ function showRes(id){const j=JI[id]; if(!j) return; const S=rS, m=sums();
   const cap=r2(capital(m,id,S)), sai=r2(L.reduce((t,x)=>t+x.pts,0)), tot=r2(totalOf(m,id,S));
   const nm=j.nom+' '+j.prenom, a=A.find(x=>norm(x.name)===norm(nm))||A.find(x=>norm(x.name)===norm(j.prenom+' '+j.nom));
   const fd=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
-  openOv(`${j.prenom} ${j.nom}`,`<p class="club" style="margin:0 0 4px">${esc(j.club||'')} · ${ageCat(j,S).l}${j.annee?' · né(e) en '+j.annee:''}${j.poids?' · '+esc(j.poids)+' kg':''}</p>
+  openOv(`${j.prenom} ${j.nom}`,`<p class="club" style="margin:0 0 4px">${esc(j.club||'')} · ${ageCat(j,S).l}${j.annee?' · né(e) en '+j.annee:''}${offW(j,rS)?' · '+esc(offW(j,rS))+' kg':''}</p>
   <p class="rnote" style="margin:0">Résultats de la saison ${S}-${S+1} pris en compte dans la ranking list.</p>
   <div class="rsum"><div>Capital de départ<b>${fmtP(cap)}</b></div><div>Points de la saison<b>${fmtP(sai)}</b></div><div>Total<b>${fmtP(tot)} pts</b></div></div>
   ${L.length?`<div class="scroll"><table class="pgt rst"><thead><tr><th>Compétition</th><th>Classement</th><th>Points</th></tr></thead><tbody>
@@ -557,7 +560,7 @@ function showRes(id){const j=JI[id]; if(!j) return; const S=rS, m=sums();
   ${a?`<p style="margin:14px 0 0"><a class="ath" href="#${a.id}">Voir la fiche palmarès</a></p>`:''}`)}
 // édition d'un classement (mise en page A4 avec podium, puis PDF)
 function rankingDoc(){const S=rS, LOGO=document.querySelector('.logo img').src, today=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
-  const tbl=(rows,sx)=>`<table><thead><tr><th>Rang</th><th>Judoka</th><th>Club</th>${sx?'<th>Genre</th>':''}<th>Catégorie</th><th class="n">Poids</th><th class="n">Capital</th><th class="n">Saison</th><th class="n">Points</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${x.rk}</b></td><td>${esc(x.j.nom+' '+x.j.prenom)}</td><td>${esc(x.j.club||'')}</td>${sx?`<td>${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td>${ageCat(x.j,S).l}</td><td class="n">${esc(x.j.poids||'')} kg</td><td class="n">${fmtP(x.cap)}</td><td class="n">${fmtP(x.sai)}</td><td class="n"><b>${fmtP(x.pts)}</b></td></tr>`).join('')}</tbody></table>`;
+  const tbl=(rows,sx)=>`<table><thead><tr><th>Rang</th><th>Judoka</th><th>Club</th>${sx?'<th>Genre</th>':''}<th>Catégorie</th><th class="n">Poids</th><th class="n">Capital</th><th class="n">Saison</th><th class="n">Points</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${x.rk}</b></td><td>${esc(x.j.nom+' '+x.j.prenom)}</td><td>${esc(x.j.club||'')}</td>${sx?`<td>${x.j.sexe==='M'?'Masc.':'Fém.'}</td>`:''}<td>${ageCat(x.j,S).l}</td><td class="n">${offW(x.j,S)?esc(offW(x.j,S))+' kg':'–'}</td><td class="n">${fmtP(x.cap)}</td><td class="n">${fmtP(x.sai)}</td><td class="n"><b>${fmtP(x.pts)}</b></td></tr>`).join('')}</tbody></table>`;
   let title, sub, body;
   if(rV==='poids'){title=poidsTitle(); sub=`Saison ${S}-${S+1}`;
     body=poidsGroups().map(({k,l})=>`<div class="wsec"><h5>${esc(k)} kg · ${l.length} classé${l.length>1?'s':''}</h5>${l.length?podHTML(l.slice(0,3))+(l.length>3?tbl(l.slice(3),false):''):'<p><i>Aucun classé.</i></p>'}</div>`).join('')}
