@@ -476,11 +476,11 @@ const iniJ=j=>((j.prenom||'')[0]||'')+((j.nom||'')[0]||'');
 const ava=j=>`<div class="ava"><img src="photos/${esc(photoKey(j))}.jpg" alt="" data-i="${esc(iniJ(j).toUpperCase())}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.dataset.i}))"></div>`;
 const podHTML=(pod,lk)=>`<div class="podium">${[1,0,2].map(i=>pod[i]?`<div class="pod p${i+1}">${ava(pod[i].j)}<div class="nm${Math.max(...(pod[i].j.prenom+' '+pod[i].j.nom).split(/\s+/).map(w=>w.length))>11?' lng':''}">${lk&&rS>=RES_FROM?`<button type="button" class="rsl" data-res="${esc(pod[i].j.id)}">${esc(pod[i].j.prenom+' '+pod[i].j.nom)}</button>`:esc(pod[i].j.prenom+' '+pod[i].j.nom)}</div><div class="cl">${esc(pod[i].j.club||'')}</div><div class="blk"><b>${pod[i].rk}</b><span>${fmtP(pod[i].pts)} pts</span></div></div>`:'<div></div>').join('')}</div>`;
 const pgBtn=j=>`<button type="button" class="pgb" data-prog="${esc(j.id)}">Progression</button>`;
-const poidsF=(j,S)=>j.sexe===pSexe&&(pGrp==='CAD'?ageCat(j,S).k==='CAD':['JUN','SEN','VET'].includes(ageCat(j,S).k));
+const poidsF=(j,S)=>j.sexe===pSexe&&(pGrp==='CAD'?ageCat(j,S).k==='CAD':isEl(j,S));
 function poidsGroups(){const rows=rank('Elite',poidsF), cats=WR[pGrp][pSexe], by={};
   for(const x of rows){const k=wCat(x.j.poids,cats); if(k) (by[k]=by[k]||[]).push(x)}
   return cats.map(k=>{const l=(by[k]||[]).map(x=>({...x})); l.forEach((x,i)=>x.rk=i&&l[i-1].pts===x.pts?l[i-1].rk:i+1); return {k,l}})}
-const poidsTitle=()=>`Par poids · ${pSexe==='M'?'Hommes':'Femmes'} · ${pGrp==='CAD'?(pSexe==='M'?'Cadets':'Cadettes'):'Juniors, séniors, vétérans'}`;
+const poidsTitle=()=>`Par poids · ${pSexe==='M'?'Hommes':'Femmes'} · ${pGrp==='CAD'?(pSexe==='M'?'Cadets':'Cadettes'):'Élite (cadets, juniors, séniors, vétérans)'}`;
 function viewRows(){const V=RVIEWS[rV]; let rows=rank(V.pool,V.f); const total=rows.length; if(V.top) rows=rows.filter(x=>x.rk<=V.top); return {V,rows,total}}
 function renderRanking(){
   if(!RL){rsheet.innerHTML=RLerr?'<div class="empty2">Le classement n\'est pas encore publié.</div>':'<p>Chargement du classement…</p>'; return}
@@ -491,7 +491,7 @@ function renderRanking(){
   <div class="pills" id="rpills">${Object.entries(RVIEWS).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${k===rV}">${v.t}</button>`).join('')}</div>`;
   if(rV==='poids'){
     h+=`<div class="rkbar"><div class="seg" id="rps"><button type="button" data-v="M" aria-pressed="${pSexe==='M'}">Hommes</button><button type="button" data-v="F" aria-pressed="${pSexe==='F'}">Femmes</button></div>
-    <div class="seg" id="rpg"><button type="button" data-v="CAD" aria-pressed="${pGrp==='CAD'}">Cadets</button><button type="button" data-v="SEN" aria-pressed="${pGrp==='SEN'}">Juniors, séniors, vétérans</button></div></div>
+    <div class="seg" id="rpg"><button type="button" data-v="CAD" aria-pressed="${pGrp==='CAD'}">Cadets</button><button type="button" data-v="SEN" aria-pressed="${pGrp==='SEN'}">Élite</button></div></div>
     <div class="wgrid">${poidsGroups().map(({k,l})=>{
       return `<div class="wcard"><h3>${esc(k)} kg<small>${l.length} classé${l.length>1?'s':''}</small></h3>${l.length?`<ol>${l.map(x=>`<li><span>${x.rk}</span><span class="x">${rName(x.j)}<br>${ageCat(x.j,S).k==='MIN'?'':pgBtn(x.j)}</span><span class="v">${fmtP(x.pts)} pts</span></li>`).join('')}</ol>`:'<p class="rnote" style="margin:0">Aucun classé.</p>'}</div>`}).join('')}</div>`;
   } else {
