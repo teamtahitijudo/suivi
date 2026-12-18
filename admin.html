@@ -114,8 +114,10 @@ tr.off td{opacity:.45;text-decoration:line-through}tr.off td:last-child{opacity:
 </section>
 <section>
   <h2>Remplacer tout le palmarès</h2>
-  <p class="note">Avec le fichier palmares.json exporté depuis votre maquette privée (bouton « Exporter pour le site »).</p>
+  <p class="note">Avec le fichier palmares.json exporté depuis votre maquette privée (bouton « Exporter pour le site »). Si le fichier est plus ancien que le site, rien n'est remplacé sans votre accord : vous pourrez fusionner pour garder les ajouts faits en ligne.</p>
+  <div class="acts"><button id="pDl">Télécharger la version en ligne</button></div>
   <input id="pJ" type="file" accept=".json">
+  <div id="pjBox"></div>
   <div id="pjMsg"></div>
 </section>
 </div>
@@ -211,8 +213,10 @@ tr.off td{opacity:.45;text-decoration:line-through}tr.off td:last-child{opacity:
 </section>
 <section>
   <h2>Remplacer toute la ranking list</h2>
-  <p class="note">Avec le fichier ranking.json exporté depuis la maquette privée « Ranking List PYF Judo ».</p>
+  <p class="note">Avec le fichier ranking.json exporté depuis la maquette privée « Ranking List PYF Judo ». Si le fichier n'a pas toutes les compétitions du site, une confirmation vous est demandée.</p>
+  <div class="acts"><button id="rDl">Télécharger la version en ligne</button></div>
   <input id="rJ" type="file" accept=".json">
+  <div id="rjBox"></div>
   <div id="rjMsg"></div>
 </section>
 </div>
@@ -352,11 +356,54 @@ $('pList').addEventListener('click',async e=>{const b=e.target.closest('button[d
     for(const a of d.athletes)a.results=a.results.filter(r=>r.c!==id);d.athletes=d.athletes.filter(a=>a.results.length);
     PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : suppression de '+t);PAL.data=d;renderPList();fillPC();msg('pdMsg',`« ${t} » supprimée.`)}
   catch(err){msg('pdMsg',errTxt(err),true);b.disabled=false}});
-$('pJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+/* ---------- Remplacement complet : protection contre un fichier plus ancien que le site ---------- */
+async function dlOnline(file,name,box){try{const cur=await getJSON(file);const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(cur.data)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  msg(box,`Version en ligne téléchargée (${name}). Repartez de ce fichier pour vos prochaines modifications.`)}catch(err){msg(box,errTxt(err),true)}}
+$('pDl').onclick=()=>dlOnline('donnees/palmares.json','palmares.json','pjMsg');
+$('rDl').onclick=()=>dlOnline('donnees/ranking.json','ranking.json','rjMsg');
+const aKey=a=>norm(a.name)+'|'+norm(a.club);
+const resKey=(a,r)=>aKey(a)+'|'+r.c+'|'+norm(r.cat);
+function palDiff(online,file){const missC=Object.keys(online.comps).filter(id=>!file.comps[id]);
+  const have=new Set();for(const a of file.athletes)for(const r of a.results)have.add(resKey(a,r));
+  let missR=0;for(const a of online.athletes)for(const r of a.results)if(!have.has(resKey(a,r)))missR++;
+  const changedC=Object.keys(file.comps).filter(id=>online.comps[id]&&JSON.stringify(online.comps[id])!==JSON.stringify(file.comps[id]));
+  return {missC,missR,changedC}}
+function palMerge(online,file){/* tout ce qui est en ligne est gardé ; le fichier n'ajoute que ce qui manque */
+  const d=JSON.parse(JSON.stringify(online));let addC=0,addR=0;
+  for(const [id,c] of Object.entries(file.comps))if(!d.comps[id]){d.comps[id]=c;addC++}
+  const byKey=new Map(d.athletes.map(a=>[aKey(a),a]));
+  for(const fa of file.athletes){let a=byKey.get(aKey(fa));
+    if(!a){a={...fa,results:[]};d.athletes.push(a);byKey.set(aKey(fa),a)}
+    const have=new Set(a.results.map(r=>resKey(a,r)));
+    for(const r of fa.results)if(!have.has(resKey(a,r))){a.results.push(r);addR++}}
+  d.athletes.sort((x,y)=>x.name.localeCompare(y.name,'fr'));return {d,addC,addR}}
+async function palPublish(d,label){msg('pjMsg','Publication…');const cur=await getJSON('donnees/palmares.json');
+  PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,label);PAL.data=d;renderPList();fillPC();$('pjBox').innerHTML=''}
+let pjFile=null;
+$('pJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('pjBox').innerHTML='';
   try{const d=JSON.parse(await f.text());if(!d||!d.comps||!Array.isArray(d.athletes))throw new Error("Ce fichier n'est pas un export du palmarès.");
-    msg('pjMsg','Publication…');const cur=await getJSON('donnees/palmares.json');PAL.sha=await putJSON('donnees/palmares.json',d,cur.sha,'Palmarès : remplacement complet');PAL.data=d;renderPList();
-    msg('pjMsg',`Palmarès remplacé : ${d.athletes.length} judokas, ${Object.keys(d.comps).length} compétitions.`)}
+    msg('pjMsg','Comparaison avec le site…');const cur=await getJSON('donnees/palmares.json');const on=cur.data||{comps:{},athletes:[]};
+    const df=palDiff(on,d);
+    if(!df.missC.length&&!df.missR){await palPublish(d,'Palmarès : remplacement complet');
+      msg('pjMsg',`Palmarès remplacé : ${d.athletes.length} judokas, ${Object.keys(d.comps).length} compétitions. Le site sera à jour dans une à deux minutes.`)}
+    else{pjFile=d;const t=df.missC.map(id=>on.comps[id]).sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<li>${esc(c.date)} · ${esc(c.title)}</li>`);
+      $('pjBox').innerHTML=`<div class="msg err"><b>Ce fichier est plus ancien que le site.</b> S'il remplaçait tout, ${df.missC.length} compétition(s) et ${df.missR} résultat(s) en ligne seraient effacés.
+        ${t.length?`<ul>${t.slice(0,12).join('')}${t.length>12?`<li>… et ${t.length-12} autre(s)</li>`:''}</ul>`:''}
+        ${df.changedC.length?`<p>${df.changedC.length} compétition(s) sont aussi décrites autrement en ligne (titre, date ou niveau) : la fusion garde la version en ligne.</p>`:''}</div>
+        <div class="acts"><button class="pri" id="pjMerge">Fusionner : garder le site et ajouter ce qui manque</button><button id="pjForce">Remplacer quand même</button><button id="pjCancel">Annuler</button></div>`;
+      msg('pjMsg','')}}
   catch(err){msg('pjMsg',err.status?errTxt(err):err.message,true)}e.target.value=''};
+$('pjBox').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!pjFile)return;
+  try{if(b.id==='pjCancel'){pjFile=null;$('pjBox').innerHTML='';msg('pjMsg','Rien n\'a été modifié.');return}
+    if(b.id==='pjForce'){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Confirmer : effacer ces données en ligne';return}
+      const d=pjFile;pjFile=null;await palPublish(d,'Palmarès : remplacement complet (forcé)');
+      msg('pjMsg',`Palmarès remplacé : ${d.athletes.length} judokas, ${Object.keys(d.comps).length} compétitions.`);return}
+    if(b.id==='pjMerge'){const cur=await getJSON('donnees/palmares.json');const m=palMerge(cur.data,pjFile);pjFile=null;
+      if(!m.addC&&!m.addR){$('pjBox').innerHTML='';msg('pjMsg','Le site contient déjà tout ce qui est dans ce fichier : rien à ajouter.');return}
+      await palPublish(m.d,`Palmarès : fusion (${m.addC} compétition(s), ${m.addR} résultat(s) ajoutés)`);
+      msg('pjMsg',`Fusion publiée : ${m.addC} compétition(s) et ${m.addR} résultat(s) ajoutés, rien n'a été effacé. Le site sera à jour dans une à deux minutes.`)}}
+  catch(err){msg('pjMsg',err.status?errTxt(err):err.message,true)}});
 
 /* ---------- RANKING ---------- */
 const PL=['NC0','NC1','9','7','5','3','2','1'];
@@ -782,9 +829,17 @@ $('rList').addEventListener('click',async e=>{const btn=e.target.closest('button
 $('rJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.judokas)||!Array.isArray(d.results))throw new Error("Ce fichier n'est pas un export de la ranking list.");
     for(const j of d.judokas){if(j.naissance){j.annee=+String(j.naissance).slice(0,4)||null;delete j.naissance}}
-    if(!d.bareme)d.bareme=RK.data.bareme;
-    msg('rjMsg','Publication…');const cur=await getJSON('donnees/ranking.json');RK.sha=await putJSON('donnees/ranking.json',d,cur.sha,'Ranking list : remplacement complet');RK.data=d;renderRList();
-    msg('rjMsg',`Ranking list remplacée : ${d.judokas.length} combattants, ${d.comps.length} compétitions.`)}
+    if(!d.bareme)d.bareme=RK.data.bareme;$('rjBox').innerHTML='';
+    const cur=await getJSON('donnees/ranking.json');const on=cur.data||{comps:[],results:[]};
+    const ck=c=>norm(c.nom)+'|'+c.date;const inFile=new Set(d.comps.map(ck));const miss=on.comps.filter(c=>!inFile.has(ck(c)));
+    const go=async()=>{msg('rjMsg','Publication…');const c2=await getJSON('donnees/ranking.json');RK.sha=await putJSON('donnees/ranking.json',d,c2.sha,'Ranking list : remplacement complet');RK.data=d;renderRList();$('rjBox').innerHTML='';
+      msg('rjMsg',`Ranking list remplacée : ${d.judokas.length} combattants, ${d.comps.length} compétitions.`)};
+    if(!miss.length){await go()}
+    else{$('rjBox').innerHTML=`<div class="msg err"><b>Ce fichier est plus ancien que le site.</b> Ces ${miss.length} compétition(s) en ligne seraient effacées :<ul>${miss.slice(0,12).map(c=>`<li>${esc(c.date)} · ${esc(c.nom)}</li>`).join('')}${miss.length>12?`<li>… et ${miss.length-12} autre(s)</li>`:''}</ul>
+      Téléchargez plutôt la version en ligne et repartez de celle-ci.</div><div class="acts"><button id="rjForce">Remplacer quand même</button><button class="pri" id="rjCancel">Annuler</button></div>`;
+      $('rjCancel').onclick=()=>{$('rjBox').innerHTML='';msg('rjMsg','Rien n\'a été modifié.')};
+      $('rjForce').onclick=async ev=>{const b=ev.currentTarget;if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Confirmer : effacer ces compétitions en ligne';return}
+        try{await go()}catch(err){msg('rjMsg',err.status?errTxt(err):err.message,true)}}}}
   catch(err){msg('rjMsg',err.status?errTxt(err):err.message,true)}e.target.value=''};
 /* ---------- Saisie à la main ---------- */
 function fillManual(){
